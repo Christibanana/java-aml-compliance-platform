@@ -1,5 +1,11 @@
 # 问题与阻塞记录
 
+## TEST-009：2026-11-05 隔离浏览器首轮不稳定
+
+- 状态：待复现和定位；不阻塞 `AML-UPG-001` 的旧令牌 PostgreSQL 认证验收。
+- 首轮三条 Playwright 测试为 1/3：登录/退出通过；客户到账户用例保存后弹窗未关闭，后端日志未见对应 `POST /api/accounts`；随后第三条在进入登录页时遇到 Vite `ERR_CONNECTION_REFUSED`。
+- 未改账户业务或测试定位器。通过既有脚本重新启动临时 PostgreSQL、后端和 Edge 后三条 3/3 通过，故不能把首轮失败说成已找到根因，也不能隐去。后续若再现，优先保存 Playwright trace、前端开发服务器退出日志及表单校验状态，单独立项处理。详情见 `docs/upgrade/tasks/AML-UPG-001-result.md`。
+
 ## 2026-10-30 当前状态
 
 旧版 `scope varchar(30)` 的默认三规则故障已由 Flyway V7 修复并用 PostgreSQL/Edge 验证；认证 Testcontainers 测试在固定 Docker API 1.44 与本机关闭不可下载的 Ryuk 后通过。仍需在正常镜像拉取环境验证 Testcontainers 清理机制；KYC 尚无自动提醒与强制双人复核，系统仍不具备生产监管用途。见 `docs/optimization/kyc-closure-report.md`。

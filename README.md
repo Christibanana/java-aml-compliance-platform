@@ -2,21 +2,21 @@
 
 面向学习、演示和二次开发的 Java 反洗钱合规管理平台。系统以虚构客户和脱敏资料演示“客户 KYC → 账户 → 交易 → 规则 → 预警 → 案件”闭环；它不是生产监管系统，教学阈值不构成法律建议。
 
-## 已实现与已验证（2026-10-30）
+## 已实现与验证记录（截至 2026-11-05）
 
 - **业务数据：** 客户与账户维护、KYC 资料摘要提交/人工审核/退回/到期复审及历史、CSV/AMLSim 交易导入和去重。演示时仅应填写虚构或脱敏摘要，不上传证件。
 - **监测预警：** Drools 执行 R001 单笔大额、R002 高频和 R003 窗口累计规则，支持版本、窗口、幂等命中、预警审核及升级案件。默认三规则联合执行已由 PostgreSQL 与浏览器测试通过。
 - **调查处置：** 案件分派、笔记、证据、复核和状态历史；模拟名单筛查及人工复核；客户与交易的可解释教学风险评分。筛查候选和分数不是违法认定。
 - **统计审计：** 数据库实时仪表盘、四类内部 CSV 报表、审计查询与导出；JWT、BCrypt、角色权限、失败登录计数和锁定。外部 Yente/Fineract 仅有适配器与本地契约测试，未实连。
 
-本轮使用 Flyway V1--V7 的真实 PostgreSQL 执行完整后端测试 42/42 通过；三条 Edge/Playwright 浏览器测试 3/3 通过，包含同一虚构客户的 KYC、交易、默认三规则、预警与案件。详细结果见 `docs/optimization/kyc-closure-report.md`。
+2026-10-30 使用 Flyway V1--V7 的真实 PostgreSQL 执行完整后端测试 42/42 通过；三条 Edge/Playwright 浏览器测试 3/3 通过，详见 `docs/optimization/kyc-closure-report.md`。2026-11-05 的 `AML-UPG-001` 修复使锁定或禁用账号的旧 JWT 不再通过后端认证；本轮后端 49/49、认证 PostgreSQL 专测 6/6 通过，隔离浏览器首轮 1/3、重跑 3/3 通过，详见 `docs/upgrade/tasks/AML-UPG-001-result.md`。
 
 ## 当前限制
 
 - AML-R004～R008 仅完成模型和参数，复杂图/循环转账算法未实现。
 - Yente 与 Fineract 适配器已由本地 HTTP stub 验证契约，AMLSim 默认 schema 已完成真实 PostgreSQL 导入；本机未运行 Yente/Fineract，因此不能宣称这两个外部服务实连成功。Fineract 客户/贷款/增量同步和 AMLSim 账户/图文件导入尚未实现。
 - 用户/角色维护后台和正式监管报送仍未实现；KYC 过期状态在读取时计算，在下一次提交时写入历史，不含自动提醒或双人复核；风险评分仍为固定教学模型。
-- 2026-10-23 的默认规则字段故障与认证 Testcontainers 阻塞已在本轮修复/排除并复验；旧报告只代表其记录日期，不是当前结论。未执行真实 Yente/Fineract 联调、病毒扫描或生产安全验收。
+- 2026-10-23 的默认规则字段故障与认证 Testcontainers 阻塞已在 2026-10-30 的复验中处理；旧报告只代表其记录日期，不是 2026-11-05 的结论。未执行真实 Yente/Fineract 联调、病毒扫描或生产安全验收。
 
 ## 本地启动
 
@@ -76,7 +76,7 @@ docker compose --profile app up -d --build
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\e2e-smoke.ps1
 ```
 
-样例 CSV：平台模板见 `integrations/amlsim/sample-transactions.csv`，AMLSim 默认列样例见 `integrations/amlsim/official-transactions-sample.csv`。当前验收见 `docs/optimization/kyc-closure-report.md`；历史全项目验收见 `docs/deployment/full-validation-2026-10-14.md`。
+样例 CSV：平台模板见 `integrations/amlsim/sample-transactions.csv`，AMLSim 默认列样例见 `integrations/amlsim/official-transactions-sample.csv`。认证增量验收见 `docs/upgrade/tasks/AML-UPG-001-result.md`；2026-10-30 闭环验收见 `docs/optimization/kyc-closure-report.md`；更早全项目验收见 `docs/deployment/full-validation-2026-10-14.md`。
 
 ## 项目文档与验证材料
 

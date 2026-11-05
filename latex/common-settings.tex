@@ -31,13 +31,15 @@
 \pretocmd{\subsection}{\Needspace{8\baselineskip}}{}{}
 \newcommand{\docname}{项目文档}
 \newcommand{\setdocname}[1]{\renewcommand{\docname}{#1}}
+\newcommand{\doccoverdate}{2026 年 10 月 30 日}
+\newcommand{\docfootdate}{2026 年 10 月}
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small Java AML 反洗钱合规管理平台}
 \fancyhead[R]{\small \docname}
 \fancyfoot[C]{\small \thepage}
-\fancyfoot[R]{\small 2026 年 10 月}
-\fancypagestyle{plain}{\fancyhf{}\fancyhead[L]{\small Java AML 反洗钱合规管理平台}\fancyhead[R]{\small \docname}\fancyfoot[C]{\small \thepage}\fancyfoot[R]{\small 2026 年 10 月}}
+\fancyfoot[R]{\small \docfootdate}
+\fancypagestyle{plain}{\fancyhf{}\fancyhead[L]{\small Java AML 反洗钱合规管理平台}\fancyhead[R]{\small \docname}\fancyfoot[C]{\small \thepage}\fancyfoot[R]{\small \docfootdate}}
 \lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,rulecolor=\color{AmlBlue},backgroundcolor=\color{AmlGray},columns=fullflexible,showstringspaces=false,xleftmargin=0.5em,xrightmargin=0.5em,aboveskip=0.8em,belowskip=0.8em}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 \newcommand{\statusok}{\textcolor{green!45!black}{\textbf{已完成}}}
@@ -55,7 +57,7 @@
   \vspace{0.9cm}{\Large\color{AmlBlue} #2\par}
   \vspace{1.4cm}{\large Java AML Compliance Management Platform\par}
   \vfill
-  {\large 2026 年 10 月 30 日\par}
+  {\large \doccoverdate\par}
   \vspace{1.5cm}{\color{AmlNavy}\rule{\textwidth}{2.2pt}\par}
   \end{titlepage}}
 \newcommand{\noticebox}[1]{\begin{center}\fcolorbox{AmlBlue}{AmlLight}{\parbox{0.91\textwidth}{#1}}\end{center}}

@@ -22,6 +22,7 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -51,6 +52,14 @@ class AuthPostgresIntegrationTest {
         String username = "auth_" + UUID.randomUUID().toString().replace("-", "");
         jdbc.update("insert into sys_user(username,password_hash,display_name) values(?,?,?)",
                 username, passwords.encode(PASSWORD), "Synthetic Auth User");
+        return username;
+    }
+
+    private String createAuthorizedUser() {
+        String username = createUser();
+        jdbc.update("insert into sys_user_role(user_id,role_id) "
+                        + "select u.id,r.id from sys_user u cross join sys_role r "
+                        + "where u.username=? and r.code='SYSTEM_ADMIN'", username);
         return username;
     }
 
@@ -117,5 +126,32 @@ class AuthPostgresIntegrationTest {
         }
         assertThat(failures(username)).isEqualTo(4);
         assertThat(failedAudits(username)).isEqualTo(4);
+    }
+
+    @Test
+    void existingTokenIsRejectedAfterAccountLocks() throws Exception {
+        String username = createAuthorizedUser();
+        String token = json.readTree(login(username, PASSWORD, 200)).path("token").asText();
+        mvc.perform(get("/api/customers").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        for (int attempt = 0; attempt < 5; attempt++) login(username, "wrong", 401);
+        assertThat(failures(username)).isEqualTo(5);
+        assertThat(failedAudits(username)).isEqualTo(5);
+        mvc.perform(get("/api/customers").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void existingTokenIsRejectedAfterAccountIsDisabled() throws Exception {
+        String username = createAuthorizedUser();
+        String token = json.readTree(login(username, PASSWORD, 200)).path("token").asText();
+        mvc.perform(get("/api/customers").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        jdbc.update("update sys_user set enabled=false where username=?", username);
+        mvc.perform(get("/api/customers").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+        assertThat(failures(username)).isZero();
     }
 }

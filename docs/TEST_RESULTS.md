@@ -1,5 +1,9 @@
 # 测试结果
 
+## 2026-11-05 AML-UPG-001 旧 JWT 状态校验
+
+修复前 `JwtAuthenticationFilterTest` 3 项中 2 项按预期失败（锁定/禁用用户仍被认证）。修复后 JDK 21 下定向 `JwtAuthenticationFilterTest,JwtServiceTest` 7/7、Testcontainers PostgreSQL `AuthPostgresIntegrationTest` 6/6、完整 `mvn -B test` 49/49 通过，0 failures/errors/skipped；`npm run build` 成功。隔离 Edge/Playwright 首轮 1/3（账户弹窗未关闭、随后 Vite 拒绝连接），重新启动隔离环境后 3/3 通过。两份相关 LaTeX 文档编译成功，PDF 为 29/26 页。命令、环境处理和未定位的首轮失败见 `docs/upgrade/tasks/AML-UPG-001-result.md`。此处不替代下方带日期的历史记录。
+
 ## 2026-10-30 KYC 与默认三规则闭环验收
 
 在 JDK 21、Docker Desktop 29.8.2、PostgreSQL 16.10-alpine 环境，运行 `mvn -B test`：42 tests，0 failures，0 errors，0 skipped，BUILD SUCCESS。包含认证失败计数/锁定/审计 4 项与 Flyway V1--V7 的 KYC/三规则 PostgreSQL 集成 2 项。Docker 29 与 Testcontainers 1.21.3 的 API 协商曾使首轮失败；测试资源固定 API 1.44 后可启动。由于本机无法拉取 Ryuk 镜像，本轮仅在进程环境中设置 `TESTCONTAINERS_RYUK_DISABLED=true`，测试容器由 JVM 退出关闭。

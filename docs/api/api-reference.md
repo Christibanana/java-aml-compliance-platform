@@ -11,7 +11,7 @@ Content-Type: application/json
 {"username":"admin","password":"ChangeMe123!"}
 ```
 
-成功响应包含 `token/tokenType/displayName/roles/permissions`。连续失败 5 次锁定 15 分钟，到期自动放行、成功登录重置计数；认证失败统一返回 401。旧版失败事务回滚是历史缺陷，2026-10-30 独立事务修复已由 `AuthPostgresIntegrationTest` 4/4 验证。生产部署不得使用演示口令。
+成功响应包含 `token/tokenType/displayName/roles/permissions`。连续失败 5 次锁定 15 分钟，到期自动放行、成功登录重置计数；认证失败统一返回 401。旧版失败事务回滚是历史缺陷，2026-10-30 独立事务修复已由 `AuthPostgresIntegrationTest` 4/4 验证。2026-11-05 起，锁定或禁用账号的旧 Bearer JWT 访问受保护接口同样返回 401；接口结构未变，PostgreSQL 专测扩展为 6 项并通过。生产部署不得使用演示口令。
 
 | 方法 | 路径 | 权限 | 状态 |
 |---|---|---|---|
@@ -87,7 +87,7 @@ CSV 表头固定为：`externalId,accountNo,counterpartyAccount,direction,amount
 
 交易导入响应包含 `batchId/batchNo/total/imported/duplicates/rejected/errors`。同一 `source + externalId` 的重复流水不会再次写入；最多返回前 100 条逐行错误。
 
-参数校验失败返回含 `timestamp/status/code/message/path/fields` 的 JSON；无令牌和无效令牌返回 401，权限不足返回 403。错误密码在 2026-10-15 历史基线中返回 400；当前工作区拟改为统一 `401 / INVALID_CREDENTIALS`，待 PostgreSQL 集成测试通过后确认。
+参数校验失败返回含 `timestamp/status/code/message/path/fields` 的 JSON；无令牌、无效令牌以及锁定/禁用账号持有的旧令牌访问受保护接口返回 401，权限不足返回 403。错误密码在 2026-10-15 历史基线中返回 400；现已统一为 `401 / INVALID_CREDENTIALS`，2026-11-05 PostgreSQL 集成测试通过。旧令牌的 401 由 Spring Security 入口产生，不承诺与登录失败响应具有相同 JSON `code`。
 
 ## 名单筛查与风险评分
 

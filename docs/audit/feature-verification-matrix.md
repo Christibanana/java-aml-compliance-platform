@@ -1,10 +1,10 @@
 # 功能核验矩阵
 
-状态严格使用：已实现且验证通过、已实现但未验证、部分实现、仅有设计或占位、未实现。“运行验证”以源码、Flyway V1–V7、2026-10-30 的真实 PostgreSQL 与浏览器测试为准；旧测试数字保留在带日期的历史报告，不代表当前结果。
+状态严格使用：已实现且验证通过、已实现但未验证、部分实现、仅有设计或占位、未实现。“运行验证”以源码、Flyway V1–V7、2026-10-30 的历史 PostgreSQL/浏览器结果以及 2026-11-05 的认证增量复验为准；旧测试数字保留原日期，不冒充新结果。
 
 | 功能/描述 | 后端源码 | 前端源码 | 数据库表 | API | 测试代码 | 状态 | 运行验证 | 问题 |
 |---|---|---|---|---|---|---|---|---|
-| JWT 登录与 RBAC：BCrypt、JWT、方法权限 | `auth/`、`security/`、`user/` | `LoginView.vue`、`stores/auth.ts`、`AppLayout.vue` | `sys_user/role/permission` 及连接表 | `POST /auth/login` | `JwtServiceTest`、`CoreWorkflowIntegrationTest`、`AuthPostgresIntegrationTest` | 已实现且验证通过 | PostgreSQL 4 项验证失败计数、锁定、审计、未知用户统一响应及并发；浏览器登录退出通过 | 无用户/角色维护 UI/API；不等于生产身份治理完成 |
+| JWT 登录与 RBAC：BCrypt、JWT、方法权限及旧令牌状态校验 | `auth/`、`security/JwtAuthenticationFilter`、`user/` | `LoginView.vue`、`stores/auth.ts`、`AppLayout.vue` | `sys_user/role/permission` 及连接表 | `POST /auth/login`、受保护的 `GET /customers` | `JwtServiceTest`、`JwtAuthenticationFilterTest`、`CoreWorkflowIntegrationTest`、`AuthPostgresIntegrationTest` | 已实现且验证通过 | 2026-11-05 PostgreSQL 认证 6/6，覆盖旧令牌锁定/禁用后的 401；完整后端 49/49，隔离浏览器首轮 1/3、重跑 3/3 | 无用户/角色维护 UI/API；不等于生产身份治理完成 |
 | 客户管理：查询、新增、编辑、停用 | `customer/*` | `CustomersView.vue` | `aml_customer` | `/customers/**` | `CustomerServiceTest`、核心集成/E2E | 已实现且验证通过 | 单测、MockMvc、真实 HTTP | 无物理删除是设计；页面固定取最多 100 条，未做完整分页 UI |
 | KYC 管理 | `customer/KycController`、`KycService` | `CustomersView.vue` KYC 弹窗 | `aml_customer_kyc`、`aml_customer_kyc_history` | `/customers/{id}/kyc`、`submit`、`review` | `KycAndRulePostgresIntegrationTest`、浏览器第 2/3 条 | 已实现且验证通过 | PostgreSQL 审核权限、状态、到期复审、历史和审计；页面提交与审核通过 | 无自动提醒或强制双人分离；只保存合成/脱敏摘要，不采集原件 |
 | 账户及客户关系：开户、筛选、冻结/关闭 | `account/*` | `AccountsView.vue` | `aml_account`、`aml_account_customer` | `/accounts/**` | `AccountServiceTest`、核心集成/E2E | 已实现且验证通过 | 单测、MockMvc、真实 HTTP | 页面固定取最多 100 条 |

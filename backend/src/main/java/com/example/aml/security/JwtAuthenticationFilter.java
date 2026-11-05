@@ -17,7 +17,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException{
         String header=req.getHeader("Authorization");
         if(header!=null&&header.startsWith("Bearer ")&&SecurityContextHolder.getContext().getAuthentication()==null){
-            try { String username=jwt.subject(header.substring(7)); UserDetails details=users.loadUserByUsername(username); SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(details,null,details.getAuthorities())); }
+            try {
+                String username=jwt.subject(header.substring(7));
+                UserDetails details=users.loadUserByUsername(username);
+                if(details.isEnabled() && details.isAccountNonLocked() && details.isAccountNonExpired() && details.isCredentialsNonExpired()) {
+                    SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(details,null,details.getAuthorities()));
+                } else {
+                    SecurityContextHolder.clearContext();
+                }
+            }
             catch(JwtException|UsernameNotFoundException ignored){ SecurityContextHolder.clearContext(); }
         }
         chain.doFilter(req,res);
