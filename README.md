@@ -11,6 +11,8 @@
 
 2026-10-30 使用 Flyway V1--V7 的真实 PostgreSQL 执行完整后端测试 42/42 通过；三条 Edge/Playwright 浏览器测试 3/3 通过，详见 `docs/optimization/kyc-closure-report.md`。2026-11-05 的 `AML-UPG-001` 修复使锁定或禁用账号的旧 JWT 不再通过后端认证；本轮后端 49/49、认证 PostgreSQL 专测 6/6 通过，隔离浏览器首轮 1/3、重跑 3/3 通过，详见 `docs/upgrade/tasks/AML-UPG-001-result.md`。
 
+2026-11-05 另行执行升级后回归验收：`mvn -B -f backend/pom.xml clean test` 49/49 通过，PostgreSQL 空库 Flyway V1--V7 通过；`npm run build`（含类型检查）通过，隔离 Edge/Playwright 3/3 一次通过。已有数据原位迁移、真实 Yente/Fineract 和生产部署未在本轮验证，范围与命令见 `docs/upgrade/05-regression-test-report.md`。
+
 ## 当前限制
 
 - AML-R004～R008 仅完成模型和参数，复杂图/循环转账算法未实现。
@@ -76,7 +78,7 @@ docker compose --profile app up -d --build
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\e2e-smoke.ps1
 ```
 
-样例 CSV：平台模板见 `integrations/amlsim/sample-transactions.csv`，AMLSim 默认列样例见 `integrations/amlsim/official-transactions-sample.csv`。认证增量验收见 `docs/upgrade/tasks/AML-UPG-001-result.md`；2026-10-30 闭环验收见 `docs/optimization/kyc-closure-report.md`；更早全项目验收见 `docs/deployment/full-validation-2026-10-14.md`。
+样例 CSV：平台模板见 `integrations/amlsim/sample-transactions.csv`，AMLSim 默认列样例见 `integrations/amlsim/official-transactions-sample.csv`。本轮独立验收见 `docs/upgrade/05-regression-test-report.md`；认证修复见 `docs/upgrade/tasks/AML-UPG-001-result.md`；更早闭环与全项目验收分别见 `docs/optimization/kyc-closure-report.md`、`docs/deployment/full-validation-2026-10-14.md`。
 
 ## 项目文档与验证材料
 

@@ -1,5 +1,7 @@
 # 已知问题与归档前建议
 
+> 2026-11-05 交付提示：以下清单保留旧时点问题，不能整页视作当前未修复缺陷。旧 JWT 锁定/禁用后的访问漏洞已由 `AML-UPG-001` 修复，并经真实 PostgreSQL 认证 6/6、完整后端 49/49、隔离浏览器 3/3 的后续回归；本轮仍未验证真实 Yente/Fineract、生产镜像或已有数据原位迁移。当前证据见 `docs/upgrade/05-regression-test-report.md`。
+
 > 2026-10-30 状态更正：下文 10-15/10-23 的认证事务回滚、无浏览器自动化、CSV 换行解析、规则 FAILED 记录与默认三规则 scope 故障均为历史问题。本轮 Flyway V7、认证 PostgreSQL 4 项、新增 KYC/规则 PostgreSQL 2 项及浏览器 3 条已复验通过。当前限制和失败重试见 `docs/optimization/kyc-closure-report.md`；其余条目需逐项按当前源码重新核验，不能整体视为现存缺陷。
 
 ## P0：归档阻断

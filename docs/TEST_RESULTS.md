@@ -1,5 +1,9 @@
 # 测试结果
 
+## 2026-11-05 升级后独立回归验收
+
+JDK 21 下 `mvn.cmd -B -f backend/pom.xml clean test` 完整重跑 49/49 通过，包含 Testcontainers PostgreSQL 与 Flyway V1–V7 空库迁移；`npm.cmd run build` 的类型检查及构建通过；隔离 Edge/Playwright 3/3 一次通过。首次 `clean test` 因日志写在待删除的 `backend/target` 而在测试前中止，更换日志路径后成功。实测范围、未执行项目和有条件合并建议见 `docs/upgrade/05-regression-test-report.md`；保留下方历史记录。
+
 ## 2026-11-05 AML-UPG-001 旧 JWT 状态校验
 
 修复前 `JwtAuthenticationFilterTest` 3 项中 2 项按预期失败（锁定/禁用用户仍被认证）。修复后 JDK 21 下定向 `JwtAuthenticationFilterTest,JwtServiceTest` 7/7、Testcontainers PostgreSQL `AuthPostgresIntegrationTest` 6/6、完整 `mvn -B test` 49/49 通过，0 failures/errors/skipped；`npm run build` 成功。隔离 Edge/Playwright 首轮 1/3（账户弹窗未关闭、随后 Vite 拒绝连接），重新启动隔离环境后 3/3 通过。两份相关 LaTeX 文档编译成功，PDF 为 29/26 页。命令、环境处理和未定位的首轮失败见 `docs/upgrade/tasks/AML-UPG-001-result.md`。此处不替代下方带日期的历史记录。
