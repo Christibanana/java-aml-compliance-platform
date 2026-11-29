@@ -181,10 +181,13 @@ public class RuleExecutionService {
         UUID hitId = UUID.randomUUID();
         UUID primaryTransaction = fact.getTransactionIds().size() == 1 ? fact.getTransactionIds().getFirst() : null;
         int inserted = jdbc.update("insert into aml_rule_hit(id,execution_id,rule_id,rule_version,transaction_id," +
-                        "customer_id,hit_key,score,explanation) select ?,?,?,?,?,?,?,?,? " +
+                        "customer_id,hit_key,score,explanation,metric,threshold_value,parameters_json,window_start,window_end) " +
+                        "select ?,?,?,?,?,?,?,?,?,?,?,?,?,? " +
                         "where not exists(select 1 from aml_rule_hit where hit_key=?)", hitId, executionId,
                 config.id(), config.version(), primaryTransaction, fact.getCustomerId(), hitKey,
-                score(config.severity()), fact.getExplanation(), hitKey);
+                score(config.severity()), fact.getExplanation(), fact.getMetric(), fact.getThreshold(),
+                config.parameters().toString(), Timestamp.from(fact.getWindowStart()),
+                Timestamp.from(fact.getWindowEnd()), hitKey);
         if (inserted == 0) return null;
         for (UUID transactionId : fact.getTransactionIds()) {
             jdbc.update("insert into aml_rule_hit_transaction(rule_hit_id,transaction_id) values(?,?)", hitId, transactionId);

@@ -1,6 +1,6 @@
 # 功能核验矩阵
 
-状态严格使用：已实现且验证通过、已实现但未验证、部分实现、仅有设计或占位、未实现。历史 2026-10-30、2026-11-05 的结果保留原日期；2026-11-29 的 AML-UP-001 基线和 AML-UP-002 增量结果分别见 `docs/upgrade/v1.2/05-test-results.md` 与 `docs/upgrade/v1.2/AML-UP-002-result.md`，不能互相替代。
+状态严格使用：已实现且验证通过、已实现但未验证、部分实现、仅有设计或占位、未实现。历史 2026-10-30、2026-11-05 的结果保留原日期；2026-11-29 的 AML-UP-001 基线、AML-UP-002 与 AML-UP-003 增量分别见 `docs/upgrade/v1.2/05-test-results.md` 和对应任务结果报告，不能互相替代。
 
 | 功能/描述 | 后端源码 | 前端源码 | 数据库表 | API | 测试代码 | 状态 | 运行验证 | 问题 |
 |---|---|---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@
 | R002 短时高频 | 同上 | `RulesView.vue` | 同上 | 同上 | Drools/核心集成/PostgreSQL | 已实现且验证通过 | 默认联合执行 API 与浏览器路径通过；窗口边界由既有测试验证 | 当前以账户+客户窗口聚合，无流式调度器 |
 | R003 窗口累计金额 | 同上 | `RulesView.vue` | 同上 | 同上 | Drools/核心集成/PostgreSQL | 已实现且验证通过 | 默认联合执行 API 与浏览器路径通过；窗口边界由既有测试验证 | 当前为批量手工执行 |
 | R004–R008 高风险/新户/行为/图规则 | 仅迁移元数据；执行器明确拒绝 | 规则页可展示规划项 | `aml_rule/version` | 查询可见，不能启用/执行 | 参数拒绝有间接覆盖 | 仅有设计或占位 | 运行库确认 `PLANNED/disabled` | 算法未实现，尤其循环转账/图关系 |
-| 预警查询、分派和状态审核 | `alert/*` | `AlertsView.vue` | `aml_alert`、交易关系、历史 | `/alerts/**` | `AlertServiceTest`、核心集成/E2E | 已实现且验证通过 | API 状态流和历史通过 | 无 SLA、批量处置或通知 |
+| 预警查询、分派、审核及规则命中证据 | `alert/*`、`rule/RuleExecutionService` | `AlertsView.vue` | `aml_alert`、`aml_rule_hit`（V9 证据快照）、交易关系、历史 | `GET /alerts/{id}` 等 | `AlertServiceTest`、`KycAndRulePostgresIntegrationTest`、浏览器 E2E | 已实现且验证通过 | 2026-11-29 PostgreSQL 验证 R001–R003 指标、历史参数不变、幂等、权限及旧证据缺失降级 | 无 SLA、批量处置或通知；V9 前历史证据不能补造 |
 | 案件升级、分派、笔记、状态机、关闭 | `casework/CaseService/QueryService` | `CasesView.vue` | `aml_case`、alert/note/history | `/cases/**`、alert escalate | `CaseServiceTest`、核心集成/E2E | 已实现且验证通过 | 本轮浏览器用例升级并打开案件；历史 HTTP E2E 验证关闭 | 一条预警最多一个案件；无手工多预警并案 |
 | 证据文件：上传、下载、哈希、逻辑移除 | `CaseEvidenceService` | `CasesView.vue` | `aml_case_evidence` + 证据卷 | case evidence API | `CaseEvidenceServiceTest`、核心集成/E2E | 已实现且验证通过 | 类型/哈希/下载/移除和真实上传通过 | 无病毒扫描、对象存储、内容预览 |
 | Mock 名单筛查与人工复核 | `screening/Mock*`、`ScreeningService` | `ScreeningView.vue` | screening 三表 | `/screenings/**` | Mock/Service/核心集成/E2E | 已实现且验证通过 | 本次 E2E 标记 `SIMULATED` 并复核 | 仅合成候选，不是制裁名单 |

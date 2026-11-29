@@ -35,7 +35,7 @@ class RuleExecutionReliabilityTest {
         jdbc.execute("create table aml_rule_execution(id uuid primary key,execution_key varchar(160),scope varchar(100),started_at timestamp with time zone,finished_at timestamp with time zone,status varchar(20),window_start timestamp with time zone,window_end timestamp with time zone,processed_count int default 0,hit_count int default 0,error_message varchar(200))");
         jdbc.execute("create table aml_transaction(id uuid primary key,account_id uuid,amount numeric(19,4),transaction_time timestamp with time zone,status varchar(20))");
         jdbc.execute("create table aml_account_customer(account_id uuid,customer_id uuid)");
-        jdbc.execute("create table aml_rule_hit(id uuid primary key,execution_id uuid,rule_id uuid,rule_version int,transaction_id uuid,customer_id uuid,hit_key varchar(200) unique,score numeric(8,2),explanation varchar(500))");
+        jdbc.execute("create table aml_rule_hit(id uuid primary key,execution_id uuid,rule_id uuid,rule_version int,transaction_id uuid,customer_id uuid,hit_key varchar(200) unique,score numeric(8,2),explanation varchar(500),metric numeric(19,4),threshold_value numeric(19,4),parameters_json clob,window_start timestamp with time zone,window_end timestamp with time zone)");
         jdbc.execute("create table aml_rule_hit_transaction(rule_hit_id uuid,transaction_id uuid)");
         jdbc.execute("create table aml_alert(id uuid primary key,alert_no varchar(50),rule_hit_id uuid,customer_id uuid,risk_level varchar(10),status varchar(20),summary varchar(500))");
         jdbc.execute("create table aml_alert_transaction(alert_id uuid,transaction_id uuid)");

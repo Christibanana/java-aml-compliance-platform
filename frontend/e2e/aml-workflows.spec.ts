@@ -148,7 +148,10 @@ test('KYC、模拟交易、默认三规则、预警与案件', async ({ page, re
   await alertRow.click();
   const drawer = page.getByRole('dialog', { name: '预警审核' });
   await expect(drawer).toContainText(externalId);
-  await page.waitForTimeout(500);
+  await expect(drawer).toContainText('单笔金额');
+  await expect(drawer).toContainText('当时规则参数');
+  await expect(drawer).toContainText(amount);
+  await expect(page.locator('.el-message')).toHaveCount(0, { timeout: 10_000 });
   await capture(page, 'frontend-e2e-r001-alert.png');
   await drawer.getByRole('button', { name: '开始审核' }).click();
   const reviewDialog = page.getByRole('dialog', { name: '开始审核' });

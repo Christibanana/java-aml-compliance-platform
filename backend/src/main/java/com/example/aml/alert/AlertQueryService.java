@@ -3,6 +3,9 @@ package com.example.aml.alert;
 import com.example.aml.alert.dto.AlertDetail;
 import com.example.aml.alert.dto.AlertPage;
 import com.example.aml.alert.dto.AlertSummary;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -16,9 +19,11 @@ import java.util.UUID;
 @Service
 public class AlertQueryService {
     private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
 
-    public AlertQueryService(JdbcTemplate jdbc) {
+    public AlertQueryService(JdbcTemplate jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     public AlertPage search(String status, String riskLevel, String ruleCode, String keyword, int page, int size) {
@@ -59,9 +64,11 @@ public class AlertQueryService {
     public AlertDetail get(UUID id) {
         String sql = "select a.id,a.alert_no,a.customer_id,c.customer_no,c.full_name customer_name,r.code rule_code,"
                 + "h.rule_version,a.risk_level,a.status,a.assigned_to,u.username assigned_username,a.summary,a.created_at,"
-                + "h.hit_key,h.explanation,a.closed_reason,"
+                + "h.hit_key,h.explanation,a.closed_reason,r.name rule_name,h.created_at detected_at,"
+                + "e.scope,h.metric,h.threshold_value,h.parameters_json,h.window_start,h.window_end,"
                 + "(select count(*) from aml_alert_transaction ax where ax.alert_id=a.id) transaction_count "
-                + "from aml_alert a join aml_rule_hit h on h.id=a.rule_hit_id join aml_rule r on r.id=h.rule_id "
+                + "from aml_alert a join aml_rule_hit h on h.id=a.rule_hit_id "
+                + "join aml_rule_execution e on e.id=h.execution_id join aml_rule r on r.id=h.rule_id "
                 + "join aml_customer c on c.id=a.customer_id left join sys_user u on u.id=a.assigned_to where a.id=?";
         var rows = jdbc.query(sql, (rs, rowNum) -> {
             AlertSummary summary = new AlertSummary(rs.getObject("id", UUID.class), rs.getString("alert_no"),
@@ -70,8 +77,16 @@ public class AlertQueryService {
                     rs.getString("risk_level"), rs.getString("status"), rs.getObject("assigned_to", UUID.class),
                     rs.getString("assigned_username"), rs.getString("summary"), rs.getLong("transaction_count"),
                     instant(rs.getTimestamp("created_at")));
+            JsonNode parameters = readParameters(rs.getString("parameters_json"));
+            var evidence = new AlertDetail.Evidence(rs.getString("rule_name"),
+                    instant(rs.getTimestamp("detected_at")), rs.getString("scope"),
+                    rs.getBigDecimal("metric"), rs.getBigDecimal("threshold_value"), parameters,
+                    instant(rs.getTimestamp("window_start")), instant(rs.getTimestamp("window_end")),
+                    parameters != null && rs.getBigDecimal("metric") != null
+                            && rs.getBigDecimal("threshold_value") != null
+                            && rs.getTimestamp("window_start") != null && rs.getTimestamp("window_end") != null);
             return new AlertDetail(summary, rs.getString("hit_key"), rs.getString("explanation"),
-                    rs.getString("closed_reason"), transactions(id), history(id));
+                    rs.getString("closed_reason"), transactions(id), history(id), evidence);
         }, id);
         if (rows.isEmpty()) throw new NoSuchElementException("预警不存在");
         return rows.getFirst();
@@ -104,5 +119,11 @@ public class AlertQueryService {
 
     private static Instant instant(Timestamp timestamp) {
         return timestamp == null ? null : timestamp.toInstant();
+    }
+
+    private JsonNode readParameters(String value) {
+        if (value == null) return null;
+        try { return json.readTree(value); }
+        catch (JsonProcessingException exception) { return null; }
     }
 }

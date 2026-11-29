@@ -35,6 +35,7 @@ Content-Type: application/json
 | PUT | `/rules/{code}/status` | RULE_EXECUTE | 启停已实现规则；PLANNED 规则不可启用 |
 | GET | `/rules/compatibility`, `/rules/executions`, `/rules/hits` | CUSTOMER_READ/RULE_EXECUTE | 运行版本、执行与命中查询 |
 | GET/POST | `/alerts/**` | ALERT_REVIEW/CASE_INVESTIGATE | 分页筛选、详情、分派、状态审核与升级案件 |
+
 | GET | `/cases`、`/cases/{id}`、`/cases/investigators` | CASE_INVESTIGATE | 分页筛选、聚合详情、可用调查员 |
 | POST | `/cases/{id}/assign`、`/cases/{id}/notes`、`/cases/{id}/transition` | CASE_INVESTIGATE | 分派、调查笔记、受控状态流转和关闭结论 |
 | POST | `/cases/{id}/evidence` | CASE_INVESTIGATE | multipart 证据上传；白名单类型、10MB 上限、SHA-256 |
@@ -50,6 +51,8 @@ Content-Type: application/json
 | GET | `/reports/{CUSTOMER_RISK|ALERTS|RULE_HITS|CASES}/csv?from&to` | REPORT_READ | UTF-8 BOM CSV；响应含 `X-Report-Rows`，导出写审计 |
 | GET | `/audit-logs?actor&action&resourceType&result&from&to&page&size` | AUDIT_READ | 条件查询与分页，size 最大 100 |
 | GET | `/audit-logs/export?...` | AUDIT_READ | 导出当前筛选范围，最多 10000 行，导出写审计 |
+
+`GET /api/alerts/{id}` 的 `evidence` 包含规则名称、检测时间、执行范围、实际指标、阈值、命中时参数及窗口起止；R001 为单笔金额，R002 为窗口笔数，R003 为窗口累计金额。`complete=false` 表示旧命中缺少结构化证据，页面明确提示，不使用当前阈值反推历史。规则版本、风险等级、关联交易和处理历史仍由原详情字段提供。预警只是待调查线索，不代表洗钱事实。
 
 ## 通用约定
 

@@ -100,6 +100,70 @@ class KycAndRulePostgresIntegrationTest {
     }
 
     @Test
+    void ruleEvidenceRemainsHistoricalAcrossVersionAndRepeatExecution() throws Exception {
+        String admin = token("SYSTEM_ADMIN");
+        String auditor = token("AML_AUDITOR");
+        UUID customerId = customer(admin);
+        String accountNo = "SYN-A-" + UUID.randomUUID().toString().substring(0, 12);
+        mvc.perform(post("/api/accounts").header("Authorization", admin).contentType("application/json")
+                .content("{\"accountNo\":\"" + accountNo + "\",\"currency\":\"CNY\",\"customerId\":\""
+                        + customerId + "\",\"relationType\":\"OWNER\",\"ownershipPercent\":100}"))
+                .andExpect(status().isOk());
+        Instant asOf = Instant.now().plusSeconds(5);
+        StringBuilder csv = new StringBuilder("externalId,accountNo,counterpartyAccount,direction,amount,currency,transactionTime,transactionType,description\n");
+        for (int i = 0; i < 10; i++) {
+            csv.append("SYN-E-").append(UUID.randomUUID()).append(',').append(accountNo)
+                    .append(",SYN-OTHER,IN,120000.00,CNY,").append(asOf.minusSeconds(60 + i))
+                    .append(",TRANSFER,synthetic only\n");
+        }
+        mvc.perform(multipart("/api/transactions/import").file(new MockMultipartFile("file", "evidence.csv",
+                        "text/csv", csv.toString().getBytes(StandardCharsets.UTF_8))).header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.imported").value(10));
+        String execution = json.writeValueAsString(java.util.Map.of("asOf", asOf.toString()));
+        mvc.perform(post("/api/rules/execute").header("Authorization", admin)
+                .contentType("application/json").content(execution)).andExpect(status().isOk());
+        mvc.perform(post("/api/rules/execute").header("Authorization", admin)
+                .contentType("application/json").content(execution)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.hits").value(0));
+        for (String code : java.util.List.of("AML-R001", "AML-R002", "AML-R003")) {
+            UUID alertId = jdbc.queryForObject("select a.id from aml_alert a join aml_rule_hit h on h.id=a.rule_hit_id "
+                    + "join aml_rule r on r.id=h.rule_id where a.customer_id=? and r.code=? limit 1",
+                    UUID.class, customerId, code);
+            String path = "/api/alerts/" + alertId;
+            mvc.perform(get(path).header("Authorization", auditor)).andExpect(status().isForbidden());
+            JsonNode before = json.readTree(mvc.perform(get(path).header("Authorization", admin))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.evidence.complete").value(true))
+                    .andReturn().getResponse().getContentAsString());
+            String metric = code.equals("AML-R002") ? "10.0000" : code.equals("AML-R003") ? "1200000.0000" : "120000.0000";
+            assertThat(before.path("evidence").path("metric").decimalValue())
+                    .isEqualByComparingTo(metric);
+            assertThat(before.path("evidence").path("threshold").decimalValue()).isEqualByComparingTo(
+                    code.equals("AML-R002") ? "10" : code.equals("AML-R003") ? "300000" : "100000");
+            assertThat(before.path("transactions").size()).isEqualTo(code.equals("AML-R001") ? 1 : 10);
+            assertThat(before.path("evidence").path("parameters").isObject()).isTrue();
+            assertThat(before.path("evidence").path("windowStart").isNull()).isFalse();
+            if (code.equals("AML-R001")) {
+                int originalVersion = jdbc.queryForObject("select active_version from aml_rule where code='AML-R001'", Integer.class);
+                try {
+                    mvc.perform(post("/api/rules/AML-R001/versions").header("Authorization", admin)
+                            .contentType("application/json").content("{\"parameters\":{\"amountThreshold\":200000},\"description\":\"Synthetic version\"}"))
+                            .andExpect(status().isOk());
+                    JsonNode after = json.readTree(mvc.perform(get(path).header("Authorization", admin))
+                            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+                    assertThat(after.path("evidence")).isEqualTo(before.path("evidence"));
+                    assertThat(after.path("alert").path("ruleVersion").asInt()).isEqualTo(before.path("alert").path("ruleVersion").asInt());
+                } finally {
+                    jdbc.update("update aml_rule set active_version=? where code='AML-R001'", originalVersion);
+                }
+            }
+        }
+        UUID oldAlert = jdbc.queryForObject("select id from aml_alert where customer_id=? limit 1", UUID.class, customerId);
+        jdbc.update("update aml_rule_hit set metric=null,parameters_json=null where id=(select rule_hit_id from aml_alert where id=?)", oldAlert);
+        mvc.perform(get("/api/alerts/" + oldAlert).header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.evidence.complete").value(false));
+    }
+
+    @Test
     void kycSubmissionReviewExpiryAndAuditPersist() throws Exception {
         String admin = token("SYSTEM_ADMIN");
         String analyst = token("AML_ANALYST");

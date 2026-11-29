@@ -196,3 +196,9 @@ Phase 2 基础工程和 Phase 3A 客户→账户→模拟交易模块均已通�
 ## AML-UP-002 增量验证（2026-11-29）
 
 项目内 JDK 21、Docker/Testcontainers PostgreSQL 下执行 `mvn.cmd -B -Dmaven.repo.local=<现有本机仓库> -f backend/pom.xml test`：51/51 通过，0 失败/错误/跳过；Flyway 空库 V1–V8。`npm.cmd run build` 通过；`scripts/run-frontend-e2e.ps1 -JavaHome <项目内 JDK 21>` 使用一次性 PostgreSQL，最终 Edge/Playwright 3/3 通过。首次 E2E 第 2 条因弹窗异步加载竞态失败，修复后重跑；错误 JDK 目录的调用在启动前被拒绝。详细日志、范围和未验证项见 `docs/upgrade/v1.2/AML-UP-002-result.md`。
+
+## AML-UP-003（2026-11-29）
+
+Docker 未运行时首次完整后端测试产生 11 个 Testcontainers 环境错误，不计为通过。启动 Docker 后，PostgreSQL 专项 5/5、完整后端 52/52、前端构建及隔离浏览器 3/3 通过；V9 空库迁移执行。详见 `docs/upgrade/v1.2/AML-UP-003-result.md`。
+
+中断后同日重新执行完整后端测试仍为 52/52 通过。前端首次重跑因日志路径写错在 npm 启动前中止，更正后生产构建通过；该失败不作为构建通过记录。

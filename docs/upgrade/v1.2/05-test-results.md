@@ -18,3 +18,9 @@
 ## AML-UP-002 增量（2026-11-29）
 
 JDK 21 与 Testcontainers PostgreSQL 下，`mvn.cmd -B -Dmaven.repo.local=<现有本机仓库> -f backend/pom.xml test` 为 **51/51 通过**，0 失败/错误/跳过；Flyway 空库执行至 V8。`npm.cmd run build` 通过。隔离脚本 `scripts/run-frontend-e2e.ps1 -JavaHome <项目内 JDK 21>` 最终 **3/3 通过**，使用一次性数据库。首次增量浏览器运行第 2 条因 KYC 弹窗加载竞态失败，修复后重跑通过；一次错误 JDK 路径调用在启动前中止，均不算成功用例。日志及覆盖范围见 `AML-UP-002-result.md`。旧库原位升级未测试。
+
+## AML-UP-003 增量（2026-11-29）
+
+首次 `mvn.cmd ... -f backend/pom.xml test` 因 Docker daemon 未运行，Testcontainers 初始化后出现 **11 个环境错误**，未得到 PostgreSQL 验收。启动 Docker Desktop 后，专项 PostgreSQL 5/5、完整后端 **52/52** 通过，Flyway 空库迁移至 V9；`npm.cmd run build` 和隔离 Edge/Playwright **3/3** 通过。截图和准确命令见 `AML-UP-003-result.md`；旧库原位升级未验证。
+
+中断后于同日再次执行完整后端测试 **52/52 通过**。前端首次重跑的日志路径错误导致 npm 未启动，改用当前 `frontend/` 目录内日志路径后构建通过；这次命令错误不计入通过结果。

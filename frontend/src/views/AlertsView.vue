@@ -38,7 +38,7 @@ onMounted(load)
 
 <template>
   <div>
-    <div class="page-head"><h2>风险预警审核</h2><el-button @click="load">刷新</el-button></div>
+    <div class="page-head"><div><h2>风险预警审核</h2><p class="muted">预警是待调查的风险线索，不代表已确认洗钱事实。</p></div><el-button @click="load">刷新</el-button></div>
     <div class="panel">
       <div class="toolbar">
         <el-input v-model="filters.keyword" placeholder="预警号 / 客户" clearable style="width:220px"/>
@@ -60,9 +60,19 @@ onMounted(load)
         <el-descriptions :column="2" border>
           <el-descriptions-item label="预警编号">{{ detail.alert.alertNo }}</el-descriptions-item><el-descriptions-item label="状态">{{ detail.alert.status }}</el-descriptions-item>
           <el-descriptions-item label="客户">{{ detail.alert.customerName }}（{{ detail.alert.customerNo }}）</el-descriptions-item><el-descriptions-item label="规则">{{ detail.alert.ruleCode }} v{{ detail.alert.ruleVersion }}</el-descriptions-item>
+          <el-descriptions-item label="规则名称">{{ detail.evidence?.ruleName || '历史证据不完整' }}</el-descriptions-item><el-descriptions-item label="风险等级">{{ detail.alert.riskLevel }}</el-descriptions-item>
           <el-descriptions-item label="命中键" :span="2">{{ detail.hitKey }}</el-descriptions-item><el-descriptions-item label="解释" :span="2">{{ detail.explanation }}</el-descriptions-item>
         </el-descriptions>
-        <h3>关联交易</h3><el-table :data="detail.transactions" size="small"><el-table-column prop="transactionNo" label="交易号"/><el-table-column prop="amount" label="金额"/><el-table-column prop="currency" label="币种" width="70"/><el-table-column prop="transactionTime" label="时间"/></el-table>
+        <h3>检测证据</h3>
+        <el-alert v-if="!detail.evidence?.complete" title="历史证据不完整：旧命中未保存完整指标和参数，不能按当前规则反推" type="warning" :closable="false" show-icon />
+        <el-descriptions v-else :column="2" border>
+          <el-descriptions-item :label="detail.alert.ruleCode === 'AML-R002' ? '窗口交易笔数' : detail.alert.ruleCode === 'AML-R003' ? '窗口累计金额' : '单笔金额'">{{ detail.evidence.metric }}</el-descriptions-item>
+          <el-descriptions-item label="命中阈值">{{ detail.evidence.threshold }}</el-descriptions-item>
+          <el-descriptions-item label="检测时间">{{ detail.evidence.detectedAt }}</el-descriptions-item><el-descriptions-item label="执行规则范围">{{ detail.evidence.scope }}</el-descriptions-item>
+          <el-descriptions-item label="窗口开始">{{ detail.evidence.windowStart }}</el-descriptions-item><el-descriptions-item label="窗口结束">{{ detail.evidence.windowEnd }}</el-descriptions-item>
+          <el-descriptions-item label="当时规则参数" :span="2">{{ JSON.stringify(detail.evidence.parameters) }}</el-descriptions-item>
+        </el-descriptions>
+        <h3>关联交易</h3><el-table :data="detail.transactions" size="small"><el-table-column prop="id" label="交易 ID" min-width="210"/><el-table-column prop="transactionNo" label="交易号" min-width="130"/><el-table-column prop="amount" label="金额" width="120"/><el-table-column prop="currency" label="币种" width="70"/><el-table-column prop="transactionTime" label="时间" min-width="165"/></el-table>
         <h3>审核轨迹</h3><el-timeline><el-timeline-item v-for="h in detail.history" :key="h.id" :timestamp="h.createdAt">{{ h.fromStatus || '创建' }} → {{ h.toStatus }}：{{ h.comment }}</el-timeline-item></el-timeline>
         <div class="actions"><el-button v-if="['NEW','ASSIGNED'].includes(detail.alert.status)" type="primary" @click="move(detail.alert.id,'IN_REVIEW')">开始审核</el-button><el-button v-if="detail.alert.status==='IN_REVIEW'" type="warning" @click="escalate(detail.alert.id)">升级案件</el-button><el-button v-if="!['CLOSED','ESCALATED'].includes(detail.alert.status)" @click="move(detail.alert.id,'CLOSED')">关闭预警</el-button></div>
       </template>

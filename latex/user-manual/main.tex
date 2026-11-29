@@ -93,7 +93,7 @@ AMLSim 模式兼容官方默认交易列 CSV，并将来源标记为模拟数据
 \shot{0.94}{06-rules.png}{监控规则配置与执行}
 
 \section{预警查询与审核}
-预警中心可按状态、风险等级和规则筛选。打开详情后核对规则版本、关联交易、命中信息和历史。分析人员可执行允许的状态流转、分派或升级案件；非法状态转换会被后端拒绝。
+预警中心可按状态、风险等级和规则筛选。打开详情后核对规则版本、关联交易、命中信息和历史。V9 后新生成的 R001--R003 命中还显示当时指标、阈值、参数与检测窗口；旧记录缺少结构化证据时明确显示不完整，不用现行阈值反推。分析人员可执行允许的状态流转、分派或升级案件；非法状态转换会被后端拒绝。预警是调查线索，不是已确认洗钱事实。
 \shot{0.94}{07-alerts.png}{风险预警查询与处置}
 \begin{figure}[H]\centering
 \fcolorbox{AmlLight}{white}{\includegraphics[width=0.94\textwidth,height=0.67\textheight,keepaspectratio]{../../docs/optimization/screenshots/frontend-e2e-r001-alert.png}}
