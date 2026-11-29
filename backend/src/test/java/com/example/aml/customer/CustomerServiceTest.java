@@ -9,7 +9,7 @@ import static org.mockito.Mockito.*;
 class CustomerServiceTest {
     private final CustomerRepository customers = mock(CustomerRepository.class);
     private final AuditService audit = mock(AuditService.class);
-    private final CustomerService service = new CustomerService(customers, audit);
+    private final CustomerService service = new CustomerService(customers, audit, org.mockito.Mockito.mock(KycService.class));
 
     @Test void rejectsDuplicateCustomerNumber() {
         when(customers.existsByCustomerNo("CUS-001")).thenReturn(true);

@@ -1,14 +1,14 @@
 \documentclass[UTF8,openany,zihao=-4]{ctexrep}
 \input{../common-settings.tex}
 \setdocname{项目说明书}
-\renewcommand{\doccoverdate}{2026 年 11 月 5 日}
+\renewcommand{\doccoverdate}{2026 年 11 月 29 日}
 \renewcommand{\docfootdate}{2026 年 11 月}
 \begin{document}
 \doccover{Java AML 反洗钱合规管理平台}{项目说明书}
 \pagenumbering{Roman}
 \chapter*{文档说明}
 \addcontentsline{toc}{chapter}{文档说明}
-本文档基于项目源码、Flyway 迁移、接口定义和实际测试结果编制；主体业务状态截至 2026 年 10 月 30 日，认证安全增量截至 2026 年 11 月 5 日。历史验收与本轮结果分别列示。页面和业务记录来自测试环境，不包含真实客户、账户或金融交易数据。规则阈值、筛查结果和风险评分用于软件功能验证，不构成监管判断或业务决策。
+本文档基于项目源码、Flyway 迁移、接口定义和实际测试结果编制；主体业务历史验收截至 2026 年 10 月 30 日，认证安全增量截至 2026 年 11 月 5 日，KYC 增量截至 2026 年 11 月 29 日。历史验收与本轮结果分别列示。页面和业务记录来自测试环境，不包含真实客户、账户或金融交易数据。规则阈值、筛查结果和风险评分用于软件功能验证，不构成监管判断或业务决策。
 
 \begin{longtable}{p{0.18\textwidth}p{0.68\textwidth}}
 \toprule 项目 & 内容 \\ \midrule
@@ -105,7 +105,7 @@ FR-08 & 统计审计 & 实时数据库统计、CSV 导出、审计筛选与权�
 
 \chapter{核心业务设计}
 \section{客户、账户与交易}
-客户是平台的主体对象，账户通过关联表与客户建立关系，交易归属于账户。KYC 在客户页保存脱敏资料摘要，经过待审核、通过或退回；通过记录到期后允许重新提交，当前状态与历史可追溯，审核结论不自动修改客户风险等级。平台及 AMLSim CSV 使用 UTF-8 流式解析，支持可选 BOM、引号、字段内逗号及换行、转义双引号和空字段。导入最多积累 100 条有效记录后独立提交，坏记录保留定位和错误计数，已提交块不会被后续坏记录整体回滚。\code{source + external_id} 唯一约束构成跨批次幂等边界；尚未实现断点续传或吞吐性能基准。
+客户是平台的主体对象，账户通过关联表与客户建立关系，交易归属于账户。KYC 在客户页保存脱敏资料草稿，提交后经人工通过或退回；退回可修改再提交，已通过可主动发起后续复核。关键客户资料变更会使旧审核不再显示为当前通过状态，原结论与资料版本保留在历史中。到期后仍可重新提交；审核结论不自动修改客户风险等级或重算评分。平台及 AMLSim CSV 使用 UTF-8 流式解析，支持可选 BOM、引号、字段内逗号及换行、转义双引号和空字段。导入最多积累 100 条有效记录后独立提交，坏记录保留定位和错误计数，已提交块不会被后续坏记录整体回滚。\code{source + external_id} 唯一约束构成跨批次幂等边界；尚未实现断点续传或吞吐性能基准。
 \shot{0.94}{03-customers.png}{客户管理}
 \begin{figure}[H]\centering
 \fcolorbox{AmlLight}{white}{\includegraphics[width=0.94\textwidth,height=0.67\textheight,keepaspectratio]{../../docs/optimization/screenshots/frontend-e2e-kyc.png}}
@@ -140,7 +140,7 @@ FR-08 & 统计审计 & 实时数据库统计、CSV 导出、审计筛选与权�
 
 \chapter{数据设计}
 \section{迁移策略}
-数据库使用 PostgreSQL 16.10，结构由 Flyway V1--V7 管理，Hibernate 设置为 \code{ddl-auto=validate}。2026-10-15 的 V1--V6 历史空库迁移得到 34 张应用表；V7 新增 KYC 历史表、审核字段与权限，并扩展规则执行范围字段。本轮 Testcontainers 对 V1--V7 完整迁移和实体校验通过。金额字段使用 \code{numeric(19,4)}，时间字段使用 \code{timestamptz}，主要实体使用 UUID 主键。
+数据库使用 PostgreSQL 16.10，结构由 Flyway V1--V8 管理，Hibernate 设置为 \code{ddl-auto=validate}。2026-10-15 的 V1--V6 历史空库迁移得到 34 张应用表；V7 新增 KYC 历史表、审核字段与权限，并扩展规则执行范围字段；V8 扩展草稿状态和历史资料版本，增加待审索引。2026-11-29 的 Testcontainers 对空库 V1--V8 迁移和实体校验通过；已有数据原位升级尚未单独验证。金额字段使用 \code{numeric(19,4)}，时间字段使用 \code{timestamptz}，主要实体使用 UUID 主键。
 
 \Needspace{0.62\textheight}
 \section{数据域与主要表}
@@ -161,7 +161,7 @@ FR-08 & 统计审计 & 实时数据库统计、CSV 导出、审计筛选与权�
 
 \chapter{接口与安全设计}
 \section{接口概况}
-2026-10-15 历史 OpenAPI 实测包含 48 个路径、53 个操作；本轮新增三条 KYC 操作，未重新统计当前总数。业务接口以 \code{/api} 为前缀，登录以外需要 Bearer JWT。客户 KYC 位于客户资源下；规则、预警、案件等接口清单及权限见 API 手册。
+2026-10-15 历史 OpenAPI 实测包含 48 个路径、53 个操作；后续新增 KYC 草稿、历史、待审与主动复核接口，未重新统计当前总数。业务接口以 \code{/api} 为前缀，登录以外需要 Bearer JWT。客户 KYC 位于客户资源下；规则、预警、案件等接口清单及权限见 API 手册。
 
 \section{安全控制}
 \begin{itemize}
@@ -234,13 +234,13 @@ R001--R003 与预警 & \statusok & V7 后默认联合执行、幂等和 R001 预
 案件调查 & \statusok & 分派、笔记、证据、状态机和关闭已验证 \\
 Mock 筛查与风险评分 & \statusok & 人工复核、快照和历史已验证 \\
 真实 Yente/Fineract & \statuspart & 适配器契约通过，目标服务未实连 \\
-KYC & \statusok & 提交、人工审核、退回、到期复审和历史已验证；无自动提醒 \\
+KYC & \statusok & V8 草稿、待审、主动复核、关键资料变更重审及历史已验证；无自动提醒 \\
 用户管理、监管报送 & \statuspart & 仅有基础模型或占位表，缺完整业务功能 \\
 R004--R008 与图分析 & \statusno & 仅规划或未实现 \\
 \bottomrule
 \end{longtable}
 
-2026-10-30 修复规则执行字段容量并完成认证 PostgreSQL 验收；2026-11-05 补上旧 JWT 对锁定/禁用状态的实时校验。后续应优先验证趋势统计时区边界、完善 KYC 到期提醒与隐私保护，再按项目需要扩展用户管理和部署安全。R004--R008、正式监管报送及真实 Yente/Fineract 联调仍不在当前完成范围。
+2026-10-30 修复规则执行字段容量并完成认证 PostgreSQL 验收；2026-11-05 补上旧 JWT 对锁定/禁用状态的实时校验；2026-11-29 增加 KYC 草稿与后续复核，完整后端 51/51、隔离浏览器 3/3 通过。后续仍需验证趋势统计时区边界、完善 KYC 到期提醒与隐私保护，再按项目需要扩展用户管理和部署安全。R004--R008、正式监管报送及真实 Yente/Fineract 联调仍不在当前完成范围。
 
 \chapter{结论}
 当前系统已经形成结构清晰、可运行、可测试的 AML 核心业务平台。其主要价值在于将基础主数据、交易监控、预警处置、案件调查、筛查评分、统计报表和审计记录连接为可追溯闭环，并以 Flyway、自动化测试、容器化部署和清晰的外部适配边界保证工程可维护性。系统仍存在明确的功能和安全边界，部署到真实业务环境前必须完成安全加固、真实外部系统联调和监管要求评估。

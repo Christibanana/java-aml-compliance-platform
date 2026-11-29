@@ -182,3 +182,10 @@
 - 状态：已绕过
 - 现象：验证非法请求时，`Invoke-WebRequest -SkipHttpErrorCheck` 返回参数不存在。
 - 处理：改用 `Invoke-RestMethod` 的异常响应流读取 HTTP 400 与 JSON 错误体；不影响应用功能。
+
+## AML-UP-002：KYC 弹窗异步加载竞态（2026-11-29）
+
+- 状态：已修复并重跑浏览器测试。
+- 现象：首次增量 E2E 中，草稿输入可能被随后完成的 KYC 详情读取覆盖，导致提交仍停留 `DRAFT`。
+- 处理：客户页先完成 KYC 详情读取，再显示可编辑弹窗；隔离 Edge/Playwright 三条流程重跑 3/3 通过。
+- 剩余边界：旧数据原位 V8 迁移、强制双人分离、自动到期提醒未验证或未实现；详见 `docs/upgrade/v1.2/06-known-issues.md`。

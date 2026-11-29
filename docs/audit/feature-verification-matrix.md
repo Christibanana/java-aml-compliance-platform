@@ -1,12 +1,12 @@
 # 功能核验矩阵
 
-状态严格使用：已实现且验证通过、已实现但未验证、部分实现、仅有设计或占位、未实现。“运行验证”以源码、Flyway V1–V7、2026-10-30 的历史 PostgreSQL/浏览器结果、2026-11-05 的认证增量复验和同日独立回归为准；旧测试数字保留原日期，不冒充新结果。独立回归 49/49 后端、3/3 浏览器通过，细分的 PostgreSQL/H2 覆盖与未执行项见 `docs/upgrade/05-regression-test-report.md`。
+状态严格使用：已实现且验证通过、已实现但未验证、部分实现、仅有设计或占位、未实现。历史 2026-10-30、2026-11-05 的结果保留原日期；2026-11-29 的 AML-UP-001 基线和 AML-UP-002 增量结果分别见 `docs/upgrade/v1.2/05-test-results.md` 与 `docs/upgrade/v1.2/AML-UP-002-result.md`，不能互相替代。
 
 | 功能/描述 | 后端源码 | 前端源码 | 数据库表 | API | 测试代码 | 状态 | 运行验证 | 问题 |
 |---|---|---|---|---|---|---|---|---|
 | JWT 登录与 RBAC：BCrypt、JWT、方法权限及旧令牌状态校验 | `auth/`、`security/JwtAuthenticationFilter`、`user/` | `LoginView.vue`、`stores/auth.ts`、`AppLayout.vue` | `sys_user/role/permission` 及连接表 | `POST /auth/login`、受保护的 `GET /customers` | `JwtServiceTest`、`JwtAuthenticationFilterTest`、`CoreWorkflowIntegrationTest`、`AuthPostgresIntegrationTest` | 已实现且验证通过 | 2026-11-05 PostgreSQL 认证 6/6，覆盖旧令牌锁定/禁用后的 401；完整后端 49/49，隔离浏览器首轮 1/3、重跑 3/3 | 无用户/角色维护 UI/API；不等于生产身份治理完成 |
 | 客户管理：查询、新增、编辑、停用 | `customer/*` | `CustomersView.vue` | `aml_customer` | `/customers/**` | `CustomerServiceTest`、核心集成/E2E | 已实现且验证通过 | 单测、MockMvc、真实 HTTP | 无物理删除是设计；页面固定取最多 100 条，未做完整分页 UI |
-| KYC 管理 | `customer/KycController`、`KycService` | `CustomersView.vue` KYC 弹窗 | `aml_customer_kyc`、`aml_customer_kyc_history` | `/customers/{id}/kyc`、`submit`、`review` | `KycAndRulePostgresIntegrationTest`、浏览器第 2/3 条 | 已实现且验证通过 | PostgreSQL 审核权限、状态、到期复审、历史和审计；页面提交与审核通过 | 无自动提醒或强制双人分离；只保存合成/脱敏摘要，不采集原件 |
+| KYC 草稿、提交、审核、退回、主动复核与关键资料变更重审 | `customer/KycController`、`KycQueueController`、`KycService`、`CustomerService` | `CustomersView.vue` KYC 弹窗及待审入口 | `aml_customer_kyc`、`aml_customer_kyc_history`（V7、V8） | `GET/PUT /customers/{id}/kyc`、`history`、`submit`、`review`、`reassessment`、`GET /kyc/pending` | `KycAndRulePostgresIntegrationTest`、浏览器第 2/3 条 | 已实现且验证通过 | 2026-11-29：PostgreSQL 草稿版本、权限、非法/并发审核、历史、资料变更重审；Edge/Playwright 三条流程通过 | 无自动提醒或强制双人分离；不自动重算客户风险等级；只保存合成/脱敏摘要 |
 | 账户及客户关系：开户、筛选、冻结/关闭 | `account/*` | `AccountsView.vue` | `aml_account`、`aml_account_customer` | `/accounts/**` | `AccountServiceTest`、核心集成/E2E | 已实现且验证通过 | 单测、MockMvc、真实 HTTP | 页面固定取最多 100 条 |
 | 平台 CSV 交易导入：批次、校验、去重 | `transaction/TransactionImportService` 等 | `TransactionsView.vue` | `aml_transaction_import_batch`、`aml_transaction` | `/transactions/import`、查询、模板 | `TransactionImportServiceTest`、核心集成/E2E | 已实现且验证通过 | Commons CSV 支持字段内换行与引号；100 条有效记录分块；重复导入测试通过 | 10 MB 上限、无断点续传，跨块非整批原子性 |
 | IBM AMLSim 交易 CSV | `AmlSimImportService` | `TransactionsView.vue` | 同交易表，source=`AMLSIM` | `/transactions/import/amlsim`、模板 | `AmlSimImportServiceTest`、核心集成 | 已实现且验证通过 | 本次真实端点返回 duplicates=1 | 只支持默认交易列；不导入图、账户和 SAR 结构 |

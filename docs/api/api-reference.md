@@ -19,8 +19,12 @@ Content-Type: application/json
 | GET/POST | `/customers` | CUSTOMER_READ/WRITE | 已实现：分页、关键字查询、新增 |
 | GET/PUT | `/customers/{id}` | CUSTOMER_READ/WRITE | 已实现：详情、编辑与停用 |
 | GET | `/customers/{id}/kyc` | CUSTOMER_READ | 当前 KYC 与历史；到期状态按有效期派生 |
+| GET | `/customers/{id}/kyc/history` | CUSTOMER_READ | 独立查询审核与草稿操作历史，包含资料版本 |
+| PUT | `/customers/{id}/kyc` | CUSTOMER_WRITE | 保存或修改 DRAFT 摘要；修改已有草稿须提交当前 `version`，否则拒绝旧版本 |
 | POST | `/customers/{id}/kyc/submit` | CUSTOMER_WRITE | 提交不超过 500 字的合成/脱敏 `documentSummary`；返回 PENDING |
 | POST | `/customers/{id}/kyc/review` | KYC_REVIEW | `decision` 为 VERIFIED/REJECTED，`reason` 必填；VERIFIED 时 `expiresAt` 必须为未来时间 |
+| POST | `/customers/{id}/kyc/reassessment` | KYC_REVIEW | 仅 VERIFIED 可发起新一轮 DRAFT，不改变客户风险等级 |
+| GET | `/kyc/pending` | KYC_REVIEW | 查询最近 100 条待审客户当前申请 |
 | GET/POST | `/accounts` | CUSTOMER_READ/ACCOUNT_WRITE | 已实现：分页、按客户筛选、新增及客户关系 |
 | GET/PUT | `/accounts/{id}`、`/accounts/{id}/status` | CUSTOMER_READ/ACCOUNT_WRITE | 已实现：详情、启用/冻结/关闭 |
 | GET | `/transactions` | CUSTOMER_READ | 已实现：按客户或账户筛选 |
@@ -35,7 +39,7 @@ Content-Type: application/json
 | POST | `/cases/{id}/assign`、`/cases/{id}/notes`、`/cases/{id}/transition` | CASE_INVESTIGATE | 分派、调查笔记、受控状态流转和关闭结论 |
 | POST | `/cases/{id}/evidence` | CASE_INVESTIGATE | multipart 证据上传；白名单类型、10MB 上限、SHA-256 |
 | GET/DELETE | `/cases/{caseId}/evidence/{evidenceId}/download` | CASE_INVESTIGATE | 下载并审计；DELETE 为需原因的逻辑移除，不物理删除 |
-| GET/POST | `/screenings` | SCREENING_EXECUTE | 筛查历史与新筛查；每次请求明确返回 `REAL` 或 `SIMULATED` |
+| GET/POST | `/screenings` | SCREENING_EXECUTE | 筛查历史与新筛查；GET 可用 `customerId` 筛选；每次请求明确返回 `REAL` 或 `SIMULATED` |
 | GET | `/screenings/providers`、`/screenings/{id}` | SCREENING_EXECUTE | Provider 可用性和筛查详情 |
 | POST | `/screenings/{requestId}/matches/{matchId}/review` | SCREENING_EXECUTE | 人工复核：`NEEDS_MORE_INFO`、`CONFIRMED_MATCH`、`FALSE_POSITIVE` |
 | POST | `/risk-scores/customers/{id}/calculate` | RULE_EXECUTE | 计算客户风险并追加版本化历史 |

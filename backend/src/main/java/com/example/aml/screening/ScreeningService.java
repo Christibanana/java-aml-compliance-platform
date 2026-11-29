@@ -68,12 +68,18 @@ public class ScreeningService {
     }
 
     public List<ScreeningSummary> list() {
-        return jdbc.query(summarySql(" order by r.created_at desc limit 200"),
+        return list(null);
+    }
+
+    public List<ScreeningSummary> list(UUID customerId) {
+        return jdbc.query(summarySql((customerId == null ? "" : " where r.customer_id=?")
+                        + " order by r.created_at desc limit 200"),
                 (rs, rowNum) -> new ScreeningSummary(rs.getObject("id", UUID.class),
                         rs.getObject("customer_id", UUID.class), rs.getString("query_name"), rs.getString("provider"),
                         rs.getString("provider_mode"), rs.getString("status"), rs.getString("error_message"),
                         instant(rs.getTimestamp("completed_at")), instant(rs.getTimestamp("created_at")),
-                        rs.getLong("match_count"), rs.getLong("pending_count")));
+                        rs.getLong("match_count"), rs.getLong("pending_count")),
+                customerId == null ? new Object[]{} : new Object[]{customerId});
     }
 
     public ScreeningDetail get(UUID requestId) {

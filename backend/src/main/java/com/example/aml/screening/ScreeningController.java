@@ -39,7 +39,9 @@ public class ScreeningController {
     }
 
     @GetMapping
-    public List<ScreeningService.ScreeningSummary> list() { return service.list(); }
+    public List<ScreeningService.ScreeningSummary> list(@RequestParam(required = false) UUID customerId) {
+        return service.list(customerId);
+    }
 
     @GetMapping("/{id}")
     public ScreeningService.ScreeningDetail get(@PathVariable UUID id) { return service.get(id); }

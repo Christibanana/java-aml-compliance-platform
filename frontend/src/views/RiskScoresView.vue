@@ -2,8 +2,10 @@
 import { ref } from 'vue'
 import { http } from '../api/http'
 import { ElMessage } from 'element-plus'
+import { useRoute } from 'vue-router'
 
-const customerId=ref(''),transactionId=ref(''),customer=ref<any>(),transaction=ref<any>(),customerHistory=ref<any[]>([]),transactionHistory=ref<any[]>([])
+const route=useRoute()
+const customerId=ref(typeof route.query.customerId === 'string' ? route.query.customerId : ''),transactionId=ref(''),customer=ref<any>(),transaction=ref<any>(),customerHistory=ref<any[]>([]),transactionHistory=ref<any[]>([])
 async function calculateCustomer(){if(!customerId.value)return ElMessage.warning('请输入客户 UUID');customer.value=(await http.post(`/risk-scores/customers/${customerId.value}/calculate`)).data;customerHistory.value=(await http.get(`/risk-scores/customers/${customerId.value}/history`)).data}
 async function calculateTransaction(){if(!transactionId.value)return ElMessage.warning('请输入交易 UUID');transaction.value=(await http.post(`/risk-scores/transactions/${transactionId.value}/calculate`)).data;transactionHistory.value=(await http.get(`/risk-scores/transactions/${transactionId.value}/history`)).data}
 function levelType(level:string){return level==='HIGH'?'danger':level==='MEDIUM'?'warning':'success'}

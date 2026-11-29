@@ -8,7 +8,7 @@
 \pagenumbering{Roman}
 \chapter*{文档说明}
 \addcontentsline{toc}{chapter}{文档说明}
-本手册说明系统在 Windows + Docker Desktop 环境中的配置、构建、部署、验证、备份和故障处理，业务部署说明截至 2026 年 10 月 30 日，隔离测试端口与回归验收记录更新至 2026 年 11 月 29 日。命令默认在项目根目录执行。涉及密码、密钥、目标外部服务和数据卷的操作，应遵循所在环境的安全与变更管理要求。
+本手册说明系统在 Windows + Docker Desktop 环境中的配置、构建、部署、验证、备份和故障处理；历史业务部署说明截至 2026 年 10 月 30 日，隔离测试端口及 KYC V8 回归验收更新至 2026 年 11 月 29 日。命令默认在项目根目录执行。涉及密码、密钥、目标外部服务和数据卷的操作，应遵循所在环境的安全与变更管理要求。
 \tableofcontents
 \clearpage
 \pagenumbering{arabic}
@@ -101,7 +101,7 @@ docker compose --profile app down
 
 \chapter{数据库迁移}
 \section{迁移机制}
-后端启动时 Flyway 自动执行 \code{backend/src/main/resources/db/migration} 下的 V1--V7，之后 Hibernate 以 validate 模式核对实体和数据库结构。V7 扩大规则执行范围字段、增加 KYC 审核历史与权限。禁止使用 Hibernate 自动建表替代 Flyway，也不应直接修改已经执行的迁移文件。
+后端启动时 Flyway 自动执行 \code{backend/src/main/resources/db/migration} 下的 V1--V8，之后 Hibernate 以 validate 模式核对实体和数据库结构。V7 扩大规则执行范围字段、增加 KYC 审核历史与权限；V8 支持 KYC 草稿、历史资料版本及待审索引。禁止使用 Hibernate 自动建表替代 Flyway，也不应直接修改已经执行的迁移文件。
 
 \section{迁移验证}
 \begin{lstlisting}
@@ -109,7 +109,7 @@ docker compose exec postgres psql -U aml -d aml \
   -c "select installed_rank, version, description, success \
       from flyway_schema_history order by installed_rank;"
 \end{lstlisting}
-预期 V1--V7 全部 success=true。若迁移失败，应保留日志和数据库现场，修复新迁移或配置后重试；不要直接删除历史表掩盖问题。
+预期 V1--V8 全部 success=true。2026-11-29 仅在 Testcontainers 空库验证 V8；已有数据原位升级前须先备份并在副本演练。若迁移失败，应保留日志和数据库现场，修复新迁移或配置后重试；不要直接删除历史表掩盖问题。
 
 \section{结构原则}
 金额使用 \code{numeric(19,4)}，时间使用 \code{timestamptz}，业务主键主要为 UUID。唯一约束覆盖外部交易编号、规则命中键和命中对应预警，以保证导入与告警幂等。
@@ -163,6 +163,8 @@ powershell -NoProfile -ExecutionPolicy Bypass \
 2026-11-05 独立回归使用 JDK 21、Docker Server 29.8.2 与隔离 PostgreSQL：\code{mvn -B -f backend/pom.xml clean test} 49/49 通过，Flyway 空库 V1--V7 迁移成功；\code{npm run build}（含类型检查）通过，隔离 Edge/Playwright 3/3 一次通过。第一次 \code{clean test} 因日志重定向到 \code{backend/target} 而在测试前中止，更换日志路径后完整重跑成功。已有数据原位迁移、生产镜像、真实外部系统和 CI 未在此轮验证；详细证据见项目的升级后回归验收报告。此前 10 月的测试数字保留为历史记录。
 
 2026-11-29 v1.2 基线复核：完整后端 49/49、前端构建通过。隔离浏览器首轮因旧固定端口 55432 被 Windows 保留而未运行；测试配置改为端口可选、默认 56432 后，三条 Edge 用例 3/3 通过。此处只修改测试基础设施，不改变业务接口或生产数据库端口；详细失败和重跑记录见 v1.2 测试结果文档。
+
+同日 AML-UP-002 KYC 增量回归：完整后端 51/51，Flyway 空库 V1--V8、前端构建和三条隔离浏览器流程通过。首次增量浏览器运行因 KYC 弹窗加载竞态失败，修复后重跑；原位旧库迁移及生产镜像未验证。详情见 \code{docs/upgrade/v1.2/AML-UP-002-result.md}。
 
 \chapter{外部系统配置}
 \section{Yente}

@@ -6,6 +6,7 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
+import java.util.Objects;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
@@ -13,10 +14,12 @@ import java.util.UUID;
 public class CustomerService {
     private final CustomerRepository customers;
     private final AuditService audit;
+    private final KycService kyc;
 
-    public CustomerService(CustomerRepository customers, AuditService audit) {
+    public CustomerService(CustomerRepository customers, AuditService audit, KycService kyc) {
         this.customers = customers;
         this.audit = audit;
+        this.kyc = kyc;
     }
 
     @Transactional(readOnly = true)
@@ -47,9 +50,14 @@ public class CustomerService {
     @Transactional
     public CustomerResponse update(UUID id, UpdateCustomerRequest request) {
         Customer customer = find(id);
+        boolean keyChanged = !Objects.equals(customer.getFullName(), request.fullName().trim())
+                || !Objects.equals(customer.getIdType(), trimToNull(request.idType()))
+                || !Objects.equals(customer.getIdNumberMasked(), trimToNull(request.idNumberMasked()))
+                || !Objects.equals(customer.getCountryCode(), normalizeCountry(request.countryCode()));
         customer.update(request.fullName().trim(), trimToNull(request.idType()),
                 trimToNull(request.idNumberMasked()), normalizeCountry(request.countryCode()),
                 request.riskLevel(), request.status());
+        if (keyChanged) kyc.invalidateForProfileEdit(id);
         audit.record("UPDATE", "CUSTOMER", customer.getId(), "SUCCESS",
                 Map.of("status", customer.getStatus().name()));
         return CustomerResponse.from(customer);

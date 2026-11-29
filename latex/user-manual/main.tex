@@ -1,14 +1,14 @@
 \documentclass[UTF8,openany,zihao=-4]{ctexrep}
 \input{../common-settings.tex}
 \setdocname{系统操作手册}
-\renewcommand{\doccoverdate}{2026 年 11 月 5 日}
+\renewcommand{\doccoverdate}{2026 年 11 月 29 日}
 \renewcommand{\docfootdate}{2026 年 11 月}
 \begin{document}
 \doccover{Java AML 反洗钱合规管理平台}{系统操作手册}
 \pagenumbering{Roman}
 \chapter*{使用须知}
 \addcontentsline{toc}{chapter}{使用须知}
-本手册说明系统的登录、客户 KYC、交易监控、预警处置、案件调查、名单筛查、风险评分、统计报表和审计查询操作；主体业务状态截至 2026 年 10 月 30 日，登录令牌安全说明更新至 2026 年 11 月 5 日。页面截图来自测试环境，所有示例记录均为合成数据。操作人员应根据所在机构的数据分类、访问控制和保留政策使用系统。
+本手册说明系统的登录、客户 KYC、交易监控、预警处置、案件调查、名单筛查、风险评分、统计报表和审计查询操作；主体业务历史验收截至 2026 年 10 月 30 日，登录令牌安全说明更新至 2026 年 11 月 5 日，KYC 增量说明更新至 2026 年 11 月 29 日。页面截图来自测试环境，所有示例记录均为合成数据。操作人员应根据所在机构的数据分类、访问控制和保留政策使用系统。
 
 \begin{longtable}{p{0.20\textwidth}p{0.64\textwidth}}
 \toprule 读者 & 主要操作 \\ \midrule
@@ -54,11 +54,12 @@
 \shot{0.94}{03-customers.png}{客户信息管理}
 
 \section{KYC 提交与人工审核}
-在客户行点击“KYC”。具有客户写权限的人员填写虚构或脱敏资料摘要并提交，状态变为 PENDING；审核权限属于经理和管理员，审核时填写理由，选择“审核通过”并指定未来到期时间，或“退回补充”。通过后不能在有效期内重复提交；到期后页面显示 EXPIRED，可提交新一轮资料。审核历史保留，审核结论不会自动改变客户风险等级。本教学系统不收集证件原件，也没有自动到期提醒或强制双人分离。
+在客户行点击“KYC”。具有客户写权限的人员可先保存虚构或脱敏资料摘要草稿（DRAFT），修改草稿须使用当前版本；资料完整后提交为 PENDING。具有 KYC 审核权限的人员可从待审入口打开客户，填写意见并选择“审核通过”（VERIFIED，须指定未来到期时间）或“退回补充”（REJECTED）。退回后可修改并再次提交；已通过记录可由审核人员发起后续 KYC 复核，新一轮以 DRAFT 开始，原结论保留在历史中。姓名、证件类型、脱敏证件号或国家地区变化也会要求重新审核，避免继续显示旧通过状态。到期状态 EXPIRED 在查询时计算，下一次提交写入过期历史。客户页可查看独立风险评分历史及该客户的筛查记录；KYC 通过不自动改变客户风险等级或重新评分。本教学系统不收集证件原件，没有自动到期提醒或强制双人分离。
 \begin{figure}[H]\centering
 \fcolorbox{AmlLight}{white}{\includegraphics[width=0.94\textwidth,height=0.67\textheight,keepaspectratio]{../../docs/optimization/screenshots/frontend-e2e-kyc.png}}
 \caption{客户 KYC 审核与历史（合成数据）}
 \end{figure}
+2026-11-29 增量验证在隔离 PostgreSQL 上应用 Flyway V8，完整后端 51/51、浏览器三条流程 3/3 通过。首次浏览器运行曾因弹窗异步读取覆盖输入而失败，修复后重跑通过；详见升级任务结果报告。
 
 \section{账户创建与状态管理}
 从客户列表进入账户页，或在账户页选择客户。创建账户时填写唯一账户号、币种和客户所有权信息。账户状态转换受业务约束控制，关闭账户不能重新激活。交易导入前应确认账户存在且状态允许入账。

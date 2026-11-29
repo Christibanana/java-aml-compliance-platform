@@ -13,6 +13,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/customers/{customerId}/kyc")
 public class KycController {
+    public record DraftRequest(@Size(max = 500) String documentSummary, Long version) {}
     public record SubmitRequest(@NotBlank @Size(max = 500) String documentSummary) {}
     public record ReviewRequest(@NotNull String decision, @NotBlank @Size(max = 500) String reason,
                                 Instant expiresAt) {}
@@ -24,6 +25,23 @@ public class KycController {
     @GetMapping
     @PreAuthorize("hasAuthority('CUSTOMER_READ')")
     public KycService.KycDetail get(@PathVariable UUID customerId) { return service.get(customerId); }
+
+    @GetMapping("/history")
+    @PreAuthorize("hasAuthority('CUSTOMER_READ')")
+    public java.util.List<KycService.KycEvent> history(@PathVariable UUID customerId) {
+        return service.get(customerId).history();
+    }
+
+    @PutMapping
+    @PreAuthorize("hasAuthority('CUSTOMER_WRITE')")
+    public KycService.KycDetail draft(@PathVariable UUID customerId, @Valid @RequestBody DraftRequest request) {
+        return service.saveDraft(customerId, request.documentSummary() == null ? "" : request.documentSummary(),
+                request.version());
+    }
+
+    @PostMapping("/reassessment")
+    @PreAuthorize("hasAuthority('KYC_REVIEW')")
+    public KycService.KycDetail reassess(@PathVariable UUID customerId) { return service.reassess(customerId); }
 
     @PostMapping("/submit")
     @PreAuthorize("hasAuthority('CUSTOMER_WRITE')")

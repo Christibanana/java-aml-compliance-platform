@@ -80,12 +80,18 @@ test('创建客户、创建账户、查询关联信息', async ({ page }) => {
   await customerRow.getByRole('button', { name: 'KYC' }).click();
   const kycDialog = page.getByRole('dialog', { name: new RegExp(`客户 KYC.*${customerName}`) });
   await kycDialog.getByPlaceholder('仅记录虚构或脱敏的核验摘要').fill('Synthetic masked identity summary');
+  await kycDialog.getByRole('button', { name: '保存草稿' }).click();
+  await expect(kycDialog).toContainText('DRAFT');
   await kycDialog.getByRole('button', { name: '提交审核' }).click();
   await expect(kycDialog).toContainText('PENDING');
   await kycDialog.getByPlaceholder('填写审核依据或退回原因').fill('Synthetic data checked');
   await kycDialog.getByRole('button', { name: '审核通过' }).click();
   await expect(kycDialog).toContainText('VERIFIED');
+  await expect(page.locator('.el-message')).toHaveCount(0, { timeout: 10_000 });
+  await kycDialog.locator('.el-dialog').evaluate(element => { element.scrollTop = 0; });
   await capture(page, 'frontend-e2e-kyc.png');
+  await kycDialog.getByRole('button', { name: '发起 KYC 后续复核' }).click();
+  await expect(kycDialog).toContainText('DRAFT');
   await kycDialog.getByRole('button', { name: 'Close' }).click();
   await customerRow.getByRole('button', { name: '查看账户' }).click();
   await expect(page.getByRole('heading', { name: '账户管理' })).toBeVisible();

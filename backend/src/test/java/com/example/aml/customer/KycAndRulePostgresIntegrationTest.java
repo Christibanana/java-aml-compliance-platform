@@ -18,6 +18,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -135,5 +137,98 @@ class KycAndRulePostgresIntegrationTest {
                 Integer.class)).isGreaterThanOrEqualTo(4);
         assertThat(jdbc.queryForObject("select risk_level from aml_customer where id=?", String.class, customerId))
                 .isEqualTo("LOW");
+    }
+
+    @Test
+    void draftRejectionResubmissionAndProfileChangePersist() throws Exception {
+        String admin = token("SYSTEM_ADMIN");
+        String analyst = token("AML_ANALYST");
+        UUID customerId = customer(admin);
+        String path = "/api/customers/" + customerId + "/kyc";
+        mvc.perform(put(path).header("Authorization", analyst).contentType("application/json")
+                .content("{\"documentSummary\":\"\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.current.status").value("DRAFT"));
+        mvc.perform(post(path + "/submit").header("Authorization", analyst).contentType("application/json")
+                .content("{\"documentSummary\":\"\"}"))
+                .andExpect(status().isBadRequest());
+        String draft = mvc.perform(put(path).header("Authorization", analyst).contentType("application/json")
+                .content("{\"documentSummary\":\"Synthetic masked summary\",\"version\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.current.version").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(json.readTree(draft).path("history").size()).isEqualTo(2);
+        mvc.perform(put(path).header("Authorization", analyst).contentType("application/json")
+                .content("{\"documentSummary\":\"stale\",\"version\":0}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path + "/submit").header("Authorization", analyst).contentType("application/json")
+                .content("{\"documentSummary\":\"Synthetic masked summary\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.current.status").value("PENDING"));
+        mvc.perform(put(path).header("Authorization", analyst).contentType("application/json")
+                .content("{\"documentSummary\":\"too late\",\"version\":2}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/kyc/pending").header("Authorization", analyst)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/kyc/pending").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].customerId",
+                        org.hamcrest.Matchers.hasItem(customerId.toString())));
+        mvc.perform(post(path + "/review").header("Authorization", admin).contentType("application/json")
+                .content("{\"decision\":\"REJECTED\",\"reason\":\"Need masked details\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.current.status").value("REJECTED"));
+        mvc.perform(put(path).header("Authorization", analyst).contentType("application/json")
+                .content("{\"documentSummary\":\"Updated synthetic summary\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.current.status").value("DRAFT"));
+        mvc.perform(post(path + "/submit").header("Authorization", analyst).contentType("application/json")
+                .content("{\"documentSummary\":\"Updated synthetic summary\"}"))
+                .andExpect(status().isOk());
+        String approval = "{\"decision\":\"VERIFIED\",\"reason\":\"Synthetic review\",\"expiresAt\":\""
+                + Instant.now().plusSeconds(3600) + "\"}";
+        mvc.perform(post(path + "/review").header("Authorization", admin).contentType("application/json")
+                .content(approval)).andExpect(status().isOk()).andExpect(jsonPath("$.current.status").value("VERIFIED"));
+        mvc.perform(get(path + "/history").header("Authorization", analyst))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].toStatus").value("VERIFIED"));
+        mvc.perform(get("/api/kyc/pending").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].customerId",
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(customerId.toString()))));
+        mvc.perform(put("/api/customers/" + customerId).header("Authorization", admin).contentType("application/json")
+                .content("{\"fullName\":\"Synthetic Changed\",\"countryCode\":\"CN\","
+                        + "\"riskLevel\":\"LOW\",\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization", admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.current.status").value("DRAFT"));
+        assertThat(jdbc.queryForObject("select risk_level from aml_customer where id=?", String.class, customerId))
+                .isEqualTo("LOW");
+        assertThat(jdbc.queryForObject("select count(*) from aml_customer_kyc_history where customer_id=? and data_version is not null",
+                Integer.class, customerId)).isGreaterThanOrEqualTo(6);
+    }
+
+    @Test
+    void reassessmentAndConcurrentReviewKeepSingleDecision() throws Exception {
+        String admin = token("SYSTEM_ADMIN");
+        String manager = token("AML_MANAGER");
+        UUID customerId = customer(admin);
+        String path = "/api/customers/" + customerId + "/kyc";
+        String approval = "{\"decision\":\"VERIFIED\",\"reason\":\"Synthetic review\",\"expiresAt\":\""
+                + Instant.now().plusSeconds(3600) + "\"}";
+        mvc.perform(post(path + "/submit").header("Authorization", admin).contentType("application/json")
+                .content("{\"documentSummary\":\"Synthetic summary\"}")).andExpect(status().isOk());
+        mvc.perform(post(path + "/review").header("Authorization", manager).contentType("application/json")
+                .content(approval)).andExpect(status().isOk());
+        mvc.perform(post(path + "/reassessment").header("Authorization", manager))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.current.status").value("DRAFT"));
+        mvc.perform(post(path + "/reassessment").header("Authorization", manager))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path + "/submit").header("Authorization", admin).contentType("application/json")
+                .content("{\"documentSummary\":\"Synthetic follow-up\"}")).andExpect(status().isOk());
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var calls = java.util.stream.IntStream.range(0, 2).mapToObj(i -> pool.submit(() ->
+                    mvc.perform(post(path + "/review").header("Authorization", manager)
+                            .contentType("application/json").content(approval))
+                            .andReturn().getResponse().getStatus())).toList();
+            assertThat(calls.stream().map(f -> {
+                try { return f.get(15, TimeUnit.SECONDS); }
+                catch (Exception e) { throw new RuntimeException(e); }
+            }).toList()).containsExactlyInAnyOrder(200, 400);
+        } finally { pool.shutdownNow(); }
+        assertThat(jdbc.queryForObject("select count(*) from aml_customer_kyc_history where customer_id=? and to_status='VERIFIED'",
+                Integer.class, customerId)).isEqualTo(2);
     }
 }

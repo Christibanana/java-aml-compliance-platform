@@ -192,3 +192,7 @@ LaTeX 复核补充：三份文档均以正式项目文档口径重写，清除�
 ## 验收结论
 
 Phase 2 基础工程和 Phase 3A 客户→账户→模拟交易模块均已通过真实构建、自动化测试、PostgreSQL/Flyway 和 HTTP 闭环验证。系统 Java 8、前端大 chunk 警告和偶发外部依赖下载中断均已记录，不影响当前验收。详细命令见 `docs/deployment/phase2-validation-2026-10-14.md` 与 `docs/deployment/phase3a-validation-2026-10-14.md`。
+
+## AML-UP-002 增量验证（2026-11-29）
+
+项目内 JDK 21、Docker/Testcontainers PostgreSQL 下执行 `mvn.cmd -B -Dmaven.repo.local=<现有本机仓库> -f backend/pom.xml test`：51/51 通过，0 失败/错误/跳过；Flyway 空库 V1–V8。`npm.cmd run build` 通过；`scripts/run-frontend-e2e.ps1 -JavaHome <项目内 JDK 21>` 使用一次性 PostgreSQL，最终 Edge/Playwright 3/3 通过。首次 E2E 第 2 条因弹窗异步加载竞态失败，修复后重跑；错误 JDK 目录的调用在启动前被拒绝。详细日志、范围和未验证项见 `docs/upgrade/v1.2/AML-UP-002-result.md`。
