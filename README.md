@@ -60,6 +60,8 @@ docker compose --profile app up --build
 
 ## 测试
 
+隔离浏览器回归可用 `scripts/run-frontend-e2e.ps1 -JavaHome <JDK 21 路径>` 执行；测试 PostgreSQL 默认绑定本机 `56432`，如该端口被占用或保留，可传 `-DatabasePort <空闲端口>`。脚本只连接一次性测试库，不复用业务数据库。2026-11-29 本轮后端 49/49、浏览器 3/3 的实际结果与首轮端口失败见 `docs/upgrade/v1.2/05-test-results.md`。
+
 ```powershell
 # 在可访问 Docker 的 JDK 21 宿主机运行完整后端测试
 cd backend

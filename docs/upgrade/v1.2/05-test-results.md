@@ -1,0 +1,16 @@
+# v1.2 本轮测试记录
+
+日期：2026-11-29（Asia/Shanghai）；工作区为 `C:\Users\86152\Desktop\Cpp\java-aml-platform`。所有结论仅属于本轮；历史 2026-11-05 的 49/49、3/3 见旧报告，不替代下表。
+
+| 范围 | 实际命令/环境 | 结果 |
+|---|---|---|
+| Docker 检查 | `docker version --format '{{.Server.Version}}'` | 初次 daemon 未运行；`docker desktop start` 后 Server 29.8.2 可用。 |
+| 后端初次受限执行 | `mvn.cmd -B -f backend/pom.xml ... clean test` | Maven 默认仓库指向不可写 `C:\.m2`；指定现有仓库后受限环境拒绝清理 `backend/target`，未进入测试。 |
+| 非 Docker 后端受限执行 | `mvn.cmd -B -Dmaven.repo.local=<现有本机仓库> -f backend/pom.xml '-Dtest=*,!AuthPostgresIntegrationTest,!KycAndRulePostgresIntegrationTest' test` | 41 项，0 断言失败、1 环境错误：`CaseEvidenceServiceTest` 的 JUnit 临时目录清理 `AccessDeniedException`；改项目内临时目录仍复现。 |
+| 非 Docker 后端受控环境外 | 同上，使用 `clean test` | **41/41 通过**，0 失败/错误/跳过；日志 `backend/v12-baseline-test.log`（本地生成，不纳入版本库）。 |
+| 完整后端与 PostgreSQL | `DOCKER_HOST=npipe:////./pipe/dockerDesktopLinuxEngine`、`TESTCONTAINERS_RYUK_DISABLED=true`、JDK 21、显式 Maven 仓库下 `mvn.cmd -B -f backend/pom.xml test` | **49/49 通过**，0 失败/错误/跳过；含 `AuthPostgresIntegrationTest` 6 项、`KycAndRulePostgresIntegrationTest` 2 项；日志 `backend/v12-full-test.log`。Flyway 空库 V1–V7 由 PG 测试执行；既有数据原位迁移未测。 |
+| 前端 | `frontend/` 执行 `npm.cmd run build` | 初次受限环境在 Vite 读取配置时报 `Access is denied`；受控环境外重跑 **通过**（`vue-tsc -b && vite build`），仍有 >500 kB chunk 警告。 |
+| 浏览器 E2E 首轮 | `scripts/run-frontend-e2e.ps1 -JavaHome <项目内 JDK 21>`，随机凭据/一次性 PG | **环境阻塞，0/3 实际执行**：Docker 无法绑定旧固定端口 `127.0.0.1:55432`，Windows 排除范围 `55346–55445` 覆盖该端口；脚本在浏览器前终止。 |
+| 浏览器 E2E 修复后 | 同一命令；隔离库端口可配置、默认 `56432`，`MAVEN_OPTS` 显式指向现有本机仓库 | **3/3 通过**：登录/退出、客户/KYC/账户、模拟交易/默认三规则/预警/案件；生产端口与数据库未改。 |
+
+测试失败原因与处理：前四类 AccessDenied 是受限执行环境的文件权限问题，受控环境外同类构建/测试已通过，不改业务代码。E2E 固定端口通过仅修改隔离脚本、Compose 和 Playwright 配置解决；首轮 0/3 与重跑 3/3 属不同执行，不得抹去首轮失败。脚本沿用已有端口空闲检查，但对未来宿主保留端口需在运行时选择可用的 `-DatabasePort`，不能宣称所有环境的默认端口都可用。

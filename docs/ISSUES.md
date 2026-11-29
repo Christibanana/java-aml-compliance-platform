@@ -1,5 +1,11 @@
 # 问题与阻塞记录
 
+## 2026-11-29 v1.2 基线阻塞
+
+- 隔离浏览器脚本原固定数据库端口 `55432`；Windows TCP 排除区间 `55346–55445` 覆盖它，Docker 首轮绑定失败，三条均未执行。现仅调整隔离脚本/Compose/Playwright 端口配置、默认 `56432`，重跑 3/3 通过；不同宿主仍需选择未保留的端口，不更改业务数据库。
+- `ReportExportService.java:64-67` 的 RULE_HITS CSV `count(h.id)` 在多交易关联时放大命中数量；已列为下一独立正确性修复，不将其描述为已验收。
+- 受限执行环境下 Maven/JUnit/Vite 曾发生文件访问拒绝；受控环境外后端 49/49 和前端构建已通过。详情见 `docs/upgrade/v1.2/05-test-results.md`，以下旧问题保留日期。
+
 ## 2026-11-05 回归验收遗留边界
 
 本轮 3 条浏览器测试一次通过，未复现下述 TEST-009，故仍未找到此前偶发失败根因。Flyway 只在空 PostgreSQL 库验证 V1–V7，已有数据原位升级未执行；真实外部 Yente、生产部署和完整角色矩阵不在本轮验收范围。详见 `docs/upgrade/05-regression-test-report.md`。

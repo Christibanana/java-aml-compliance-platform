@@ -1,14 +1,14 @@
 \documentclass[UTF8,openany,zihao=-4]{ctexrep}
 \input{../common-settings.tex}
 \setdocname{系统部署手册}
-\renewcommand{\doccoverdate}{2026 年 11 月 5 日}
+\renewcommand{\doccoverdate}{2026 年 11 月 29 日}
 \renewcommand{\docfootdate}{2026 年 11 月}
 \begin{document}
 \doccover{Java AML 反洗钱合规管理平台}{系统部署与运维手册}
 \pagenumbering{Roman}
 \chapter*{文档说明}
 \addcontentsline{toc}{chapter}{文档说明}
-本手册说明系统在 Windows + Docker Desktop 环境中的配置、构建、部署、验证、备份和故障处理，业务部署说明截至 2026 年 10 月 30 日，回归验收记录更新至 2026 年 11 月 5 日。命令默认在项目根目录执行。涉及密码、密钥、目标外部服务和数据卷的操作，应遵循所在环境的安全与变更管理要求。
+本手册说明系统在 Windows + Docker Desktop 环境中的配置、构建、部署、验证、备份和故障处理，业务部署说明截至 2026 年 10 月 30 日，隔离测试端口与回归验收记录更新至 2026 年 11 月 29 日。命令默认在项目根目录执行。涉及密码、密钥、目标外部服务和数据卷的操作，应遵循所在环境的安全与变更管理要求。
 \tableofcontents
 \clearpage
 \pagenumbering{arabic}
@@ -151,7 +151,7 @@ powershell -NoProfile -ExecutionPolicy Bypass \
 脚本验证登录、客户、账户、交易、Mock 筛查、规则、预警、案件关闭、评分、仪表盘、审计和 CSV。成功输出 \code{result=PASS}，且重复规则执行新增命中应为 0。
 
 \section{隔离浏览器测试}
-前端保留 3 条 Playwright/Edge 用例，验证登录退出、页面 KYC 审核与账户，以及同一虚构客户从 KYC、交易、默认三规则、R001 预警到升级案件。需要 Windows PowerShell、JDK 21、Maven、Node、Docker Desktop 和本机 Microsoft Edge；先确保 55432、18080、15173 端口空闲。不要连接正式业务数据库。
+前端保留 3 条 Playwright/Edge 用例，验证登录退出、页面 KYC 审核与账户，以及同一虚构客户从 KYC、交易、默认三规则、R001 预警到升级案件。需要 Windows PowerShell、JDK 21、Maven、Node、Docker Desktop 和本机 Microsoft Edge；先确保默认测试库端口 56432 及 18080、15173 空闲，若端口被宿主保留可用 \code{-DatabasePort} 选择其他空闲端口。不要连接正式业务数据库。
 \begin{lstlisting}
 & .\scripts\run-frontend-e2e.ps1 -JavaHome 'C:\path\to\jdk-21'
 \end{lstlisting}
@@ -161,6 +161,8 @@ powershell -NoProfile -ExecutionPolicy Bypass \
 2026-10-15 的 32/32 与 2026-10-23 的完整测试 40 项中 4 个环境错误均是历史结果。2026-10-30 本轮在 JDK 21、PostgreSQL 16.10 与 Flyway V1--V7 上执行完整 \code{mvn -B test}：42/42 通过、0 失败、0 错误；包括认证 4 项与新增 KYC/联合规则 2 项。前端构建成功，隔离 Edge 浏览器三条用例最终 3/3 通过。首次测试被 Docker API 协商与 Ryuk 镜像拉取阻断；测试资源固定 API 1.44，本机运行环境关闭 Ryuk 并使用缓存 PostgreSQL 镜像。浏览器扩展用例首轮 2/3 因英文 OK 按钮定位错误，修正后全部重跑通过。详情见 \code{docs/optimization/kyc-closure-report.md}；不将本轮结果等同生产镜像或真实外部服务验收。
 
 2026-11-05 独立回归使用 JDK 21、Docker Server 29.8.2 与隔离 PostgreSQL：\code{mvn -B -f backend/pom.xml clean test} 49/49 通过，Flyway 空库 V1--V7 迁移成功；\code{npm run build}（含类型检查）通过，隔离 Edge/Playwright 3/3 一次通过。第一次 \code{clean test} 因日志重定向到 \code{backend/target} 而在测试前中止，更换日志路径后完整重跑成功。已有数据原位迁移、生产镜像、真实外部系统和 CI 未在此轮验证；详细证据见项目的升级后回归验收报告。此前 10 月的测试数字保留为历史记录。
+
+2026-11-29 v1.2 基线复核：完整后端 49/49、前端构建通过。隔离浏览器首轮因旧固定端口 55432 被 Windows 保留而未运行；测试配置改为端口可选、默认 56432 后，三条 Edge 用例 3/3 通过。此处只修改测试基础设施，不改变业务接口或生产数据库端口；详细失败和重跑记录见 v1.2 测试结果文档。
 
 \chapter{外部系统配置}
 \section{Yente}
@@ -194,7 +196,7 @@ PostgreSQL unhealthy & 端口、密码、卷、磁盘空间 & 查看 postgres �
 后端启动失败 & Flyway、JDK、数据库连接 & 检查 backend 日志与迁移历史 \\
 前端 502/空白 & backend 状态、Nginx 代理、静态文件 & 检查三服务状态并重新构建前端 \\
 规则执行失败 & 迁移版本、启用状态、执行日志 & 确认 V7 已应用；历史 V1--V6 的 \code{scope varchar(30)} 不支持默认三规则，请先迁移，不要直接修改旧脚本 \\
-浏览器 E2E 无法启动 & Edge、Docker、55432/18080/15173 端口 & 不复用既有服务；检查独立脚本输出和测试日志，不能标记为通过 \\
+浏览器 E2E 无法启动 & Edge、Docker、56432/18080/15173 端口 & 不复用既有服务；可调整隔离库端口并重跑，不能将未运行用例标记为通过 \\
 端口被占用 & 5432/8080/5173 & 使用 AML\_*\_HOST\_PORT 覆盖宿主端口 \\
 Docker WSL 异常 & VHD 附加、I/O、磁盘空间 & 停止 Docker，执行 \code{wsl --shutdown} 后重启；先备份，禁止直接重置 \\
 Maven/npm 下载失败 & 网络、代理、仓库可用性 & 保留缓存并重试，不修改不可信镜像源 \\

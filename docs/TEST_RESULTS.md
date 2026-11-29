@@ -1,5 +1,9 @@
 # 测试结果
 
+## 2026-11-29 v1.2 基线（AML-UP-001）
+
+本轮在 JDK 21、Docker Desktop 29.8.2 下，完整 Maven 后端测试 **49/49 通过**，真实 PostgreSQL Testcontainers 自动应用 Flyway V1–V7；排除两类 PG 集成测试的定向重跑 **41/41 通过**。`frontend/` 执行 `npm.cmd run build`（含 `vue-tsc -b`）通过。初次受限执行出现 Maven 仓库/target、JUnit 临时目录与 Vite 配置访问拒绝，受控环境外重跑通过；不当作业务断言失败。隔离浏览器首轮在绑定旧固定端口 `127.0.0.1:55432` 时失败、三条均未执行；仅调整隔离测试端口配置后重跑 **3/3 通过**。命令与失败原因见 `docs/upgrade/v1.2/05-test-results.md`；下方 11 月 5 日结果为历史记录。
+
 ## 2026-11-05 升级后独立回归验收
 
 JDK 21 下 `mvn.cmd -B -f backend/pom.xml clean test` 完整重跑 49/49 通过，包含 Testcontainers PostgreSQL 与 Flyway V1–V7 空库迁移；`npm.cmd run build` 的类型检查及构建通过；隔离 Edge/Playwright 3/3 一次通过。首次 `clean test` 因日志写在待删除的 `backend/target` 而在测试前中止，更换日志路径后成功。实测范围、未执行项目和有条件合并建议见 `docs/upgrade/05-regression-test-report.md`；保留下方历史记录。

@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 if (process.env.AML_E2E_RUN !== 'isolated' ||
     process.env.AML_BACKEND_PROXY_TARGET !== 'http://127.0.0.1:18080' ||
-    process.env.AML_DB_URL !== 'jdbc:postgresql://127.0.0.1:55432/aml_frontend_e2e') {
+    process.env.AML_DB_URL !== `jdbc:postgresql://127.0.0.1:${process.env.AML_E2E_DB_PORT ?? '56432'}/aml_frontend_e2e`) {
   throw new Error('E2E tests require the isolated local database/backend launcher');
 }
 

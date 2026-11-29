@@ -1,5 +1,6 @@
 param(
-    [string]$JavaHome = $env:JAVA_HOME
+    [string]$JavaHome = $env:JAVA_HOME,
+    [ValidateRange(1024, 65535)][int]$DatabasePort = 56432
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,12 +23,13 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue) -or
 $edge = @('C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
     'C:\Program Files\Microsoft\Edge\Application\msedge.exe') | Where-Object { Test-Path $_ }
 if (-not $edge) { throw 'Microsoft Edge is required for the Playwright msedge channel.' }
-$occupied = Get-NetTCPConnection -State Listen -LocalPort 55432,18080,15173 -ErrorAction SilentlyContinue
-if ($occupied) { throw 'E2E ports 55432, 18080, and 15173 must be free; existing services will not be reused.' }
+$occupied = Get-NetTCPConnection -State Listen -LocalPort $DatabasePort,18080,15173 -ErrorAction SilentlyContinue
+if ($occupied) { throw "E2E ports $DatabasePort, 18080, and 15173 must be free; existing services will not be reused." }
 
 $env:JAVA_HOME = $JavaHome
 $env:PATH = "$(Join-Path $JavaHome 'bin');$env:PATH"
 $env:AML_E2E_DB_PASSWORD = 'E2e-' + [guid]::NewGuid().ToString('N')
+$env:AML_E2E_DB_PORT = [string]$DatabasePort
 $env:AML_E2E_USERNAME = 'e2e_admin'
 $env:AML_E2E_PASSWORD = 'E2e-' + [guid]::NewGuid().ToString('N')
 $env:AML_E2E_RUN = 'isolated'
@@ -35,7 +37,7 @@ $env:AML_BACKEND_PROXY_TARGET = 'http://127.0.0.1:18080'
 $env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $frontendDir '.playwright-browsers'
 $env:NO_COLOR = $null
 $env:SPRING_PROFILES_ACTIVE = 'dev'
-$env:AML_DB_URL = 'jdbc:postgresql://127.0.0.1:55432/aml_frontend_e2e'
+$env:AML_DB_URL = "jdbc:postgresql://127.0.0.1:$DatabasePort/aml_frontend_e2e"
 $env:AML_DB_USER = 'aml_e2e'
 $env:AML_DB_PASSWORD = $env:AML_E2E_DB_PASSWORD
 $env:AML_BACKEND_PORT = '18080'

@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: aml_e2e
       POSTGRES_PASSWORD: ${AML_E2E_DB_PASSWORD:?Set a disposable E2E database password}
     ports:
-      - "127.0.0.1:55432:5432"
+      - "127.0.0.1:${AML_E2E_DB_PORT:-56432}:5432"
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
