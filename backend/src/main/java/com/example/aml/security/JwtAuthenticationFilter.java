@@ -20,7 +20,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             try {
                 String username=jwt.subject(header.substring(7));
                 UserDetails details=users.loadUserByUsername(username);
-                if(details.isEnabled() && details.isAccountNonLocked() && details.isAccountNonExpired() && details.isCredentialsNonExpired()) {
+                if(jwt.validFor(header.substring(7), details.getPassword()) && details.isEnabled() && details.isAccountNonLocked() && details.isAccountNonExpired() && details.isCredentialsNonExpired()) {
                     SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(details,null,details.getAuthorities()));
                 } else {
                     SecurityContextHolder.clearContext();

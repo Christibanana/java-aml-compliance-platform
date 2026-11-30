@@ -26,6 +26,18 @@ public class AlertQueryService {
         this.json = json;
     }
 
+    public record Assignee(UUID id, String username, String displayName) {}
+
+    public List<Assignee> assignees() {
+        return jdbc.query("select distinct u.id,u.username,u.display_name from sys_user u "
+                        + "join sys_user_role ur on ur.user_id=u.id "
+                        + "join sys_role_permission rp on rp.role_id=ur.role_id "
+                        + "join sys_permission p on p.id=rp.permission_id "
+                        + "where u.enabled=true and p.code='ALERT_REVIEW' order by u.username",
+                (rs, row) -> new Assignee(rs.getObject("id", UUID.class), rs.getString("username"),
+                        rs.getString("display_name")));
+    }
+
     public AlertPage search(String status, String riskLevel, String ruleCode, String keyword, int page, int size) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 200);

@@ -8,14 +8,23 @@
 POST /api/auth/login
 Content-Type: application/json
 
-{"username":"admin","password":"ChangeMe123!"}
+{"username":"<本地演示账号>","password":"<从本地配置取得的口令>"}
 ```
 
 成功响应包含 `token/tokenType/displayName/roles/permissions`。连续失败 5 次锁定 15 分钟，到期自动放行、成功登录重置计数；认证失败统一返回 401。旧版失败事务回滚是历史缺陷，2026-10-30 独立事务修复已由 `AuthPostgresIntegrationTest` 4/4 验证。2026-11-05 起，锁定或禁用账号的旧 Bearer JWT 访问受保护接口同样返回 401；接口结构未变，PostgreSQL 专测扩展为 6 项并通过。生产部署不得使用演示口令。
 
+2026-11-30 起，签发的 JWT 绑定当前密码哈希的密钥化标记。重置或本人修改密码后旧令牌返回 401；角色变化通过每次请求重新加载数据库权限即时生效。没有全局令牌黑名单，禁用后再次启用且未改密时，未到期旧令牌可能恢复使用。旧版本无该标记的 JWT 在此版本不再被接受。用户管理 API 不返回密码哈希。
+
 | 方法 | 路径 | 权限 | 状态 |
 |---|---|---|---|
 | POST | `/auth/login` | 匿名 | 已实现 |
+| GET | `/users/me` | 已认证 | 本人账号、角色和锁定信息；不返回密码哈希 |
+| POST | `/users/me/password` | 已认证 | `currentPassword/newPassword`，改密后旧 JWT 失效 |
+| GET/POST | `/users?keyword&page&size` | SYSTEM_ADMIN + USER_MANAGE | 分页查询（最大 100）与创建用户 |
+| GET/PUT | `/users/{id}` | SYSTEM_ADMIN + USER_MANAGE | 查看与修改显示名称，用户名保持不变 |
+| PUT | `/users/{id}/enabled`、`/users/{id}/roles` | SYSTEM_ADMIN + USER_MANAGE | 启停账户、分配现有角色；保护最后一个有效管理员 |
+| POST | `/users/{id}/password-reset`、`/users/{id}/unlock` | SYSTEM_ADMIN + USER_MANAGE | 重置密码和清零锁定；重置密码不自动解锁 |
+| GET | `/users/{id}/audit`、`/roles` | SYSTEM_ADMIN + USER_MANAGE | 用户最近 100 条安全审计、可分配角色目录 |
 | GET/POST | `/customers` | CUSTOMER_READ/WRITE | 已实现：分页、关键字查询、新增 |
 | GET/PUT | `/customers/{id}` | CUSTOMER_READ/WRITE | 已实现：详情、编辑与停用 |
 | GET | `/customers/{id}/kyc` | CUSTOMER_READ | 当前 KYC 与历史；到期状态按有效期派生 |
@@ -49,6 +58,9 @@ Content-Type: application/json
 | GET | `/risk-scores/transactions/{id}`、`/risk-scores/transactions/{id}/history` | REPORT_READ | 交易当前评分与历史 |
 | GET | `/dashboard?from&to` | REPORT_READ | 摘要、客户风险分布、预警趋势、规则命中、案件状态/优先级；默认最近 30 个上海自然日 |
 | GET | `/reports/{CUSTOMER_RISK|ALERTS|RULE_HITS|CASES}/csv?from&to` | REPORT_READ | UTF-8 BOM CSV；响应含 `X-Report-Rows`，导出写审计 |
+| GET | `/reports/center/rule-types` | REPORT_READ | 返回已实现规则的类型供报表筛选 |
+| GET | `/reports/center/{CUSTOMER_RISK|TRANSACTIONS|ALERTS|CASES|RULE_HITS}?from&to&riskLevel&ruleType&status&page&size` | REPORT_READ | 统计指标、风险分布、趋势、分币种金额、规则命中/预警及分页明细；`size` 最大 100 |
+| GET | `/reports/center/{type}/csv?from&to&riskLevel&ruleType&status` | REPORT_READ | 与该类报表明细同条件；UTF-8 BOM，最多 5000 行，超过上限返回 400；导出写审计 |
 | GET | `/audit-logs?actor&action&resourceType&result&from&to&page&size` | AUDIT_READ | 条件查询与分页，size 最大 100 |
 | GET | `/audit-logs/export?...` | AUDIT_READ | 导出当前筛选范围，最多 10000 行，导出写审计 |
 
@@ -57,6 +69,7 @@ Content-Type: application/json
 ## 通用约定
 
 - JSON 时间均为 ISO-8601；数据库按 UTC 保存。仪表盘 `from/to` 是 Asia/Shanghai 自然日，最长 366 天。
+- 报表中心的 `from/to` 也按北京时间自然日、左闭右开 UTC 边界统计；客户风险是当前快照，不接受历史日期。`ruleType` 只适用于预警/规则命中，`status` 只适用于交易/预警/案件；风险等级仅接受 LOW/MEDIUM/HIGH，分别对应客户当前风险、交易当前评分风险、预警风险、案件优先级或规则严重程度，不代表统一的客户风险。日期区间最长 366 天。交易金额只按币种分别求和。预警“新增”按创建时间、关闭按真实历史时间；案件平均调查时长仅含已关闭且有调查开始记录的案件。规则命中数不等于生成预警数。旧 `/reports/{type}/csv` 接口继续兼容原四类导出。
 - JPA 分页接口当前返回 Spring `Page` 结构，核心字段为 `content/totalElements/totalPages/number/size`；预警、案件和审计使用同义的显式分页 DTO。
 - 常见状态：200 成功，400 参数或状态机错误，401 未认证/令牌无效，403 权限不足，404 资源不存在，409 并发或唯一键冲突，502 外部适配器失败。
 - 统一错误 JSON 包含 `timestamp/status/code/message/path`，字段校验错误另含 `fields`。

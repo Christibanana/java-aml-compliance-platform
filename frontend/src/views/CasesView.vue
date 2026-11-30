@@ -2,12 +2,14 @@
 import { onMounted, reactive, ref } from 'vue'
 import { http } from '../api/http'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute } from 'vue-router'
 
 const rows = ref<any[]>([]), total = ref(0), loading = ref(false), detailVisible = ref(false)
 const detail = ref<any>(), investigators = ref<any[]>([]), selectedInvestigator = ref(''), noteContent = ref('')
+const route = useRoute(), error = ref('')
 const filters = reactive({ status: '', priority: '', keyword: '', page: 0, size: 20 })
 
-async function load() { loading.value = true; try { const r = await http.get('/cases', { params: filters }); rows.value = r.data.content; total.value = r.data.total } finally { loading.value = false } }
+async function load() { loading.value = true; error.value = ''; try { const r = await http.get('/cases', { params: filters }); rows.value = r.data.content; total.value = r.data.total } catch (e: any) { rows.value = []; total.value = 0; error.value = e.response?.status === 403 ? '无权查看案件' : '案件列表加载失败' } finally { loading.value = false } }
 async function loadInvestigators() { investigators.value = (await http.get('/cases/investigators')).data }
 async function show(id: string) { detail.value = (await http.get(`/cases/${id}`)).data; selectedInvestigator.value = detail.value.caseInfo.investigatorId || ''; detailVisible.value = true }
 async function refreshDetail() { if (detail.value) await show(detail.value.caseInfo.id) }
@@ -20,13 +22,14 @@ async function removeEvidence(item: any) { const { value } = await ElMessageBox.
 function rowClick(row: any) { show(row.id) }
 function pageChange(page: number) { filters.page = page - 1; load() }
 function reset() { Object.assign(filters, { status: '', priority: '', keyword: '', page: 0 }); load() }
-onMounted(() => { load(); loadInvestigators() })
+onMounted(async () => { await load(); try { await loadInvestigators() } catch { /* global interceptor reports the error */ } if (typeof route.query.id === 'string') await show(route.query.id) })
 </script>
 
 <template>
   <div>
     <div class="page-head"><h2>案件调查</h2><el-button @click="load">刷新</el-button></div>
     <div class="panel">
+      <el-alert v-if="error" type="error" :title="error" :closable="false"><template #default><el-button size="small" @click="load">重试</el-button></template></el-alert>
       <div class="toolbar">
         <el-input v-model="filters.keyword" placeholder="案件号 / 标题" clearable style="width:220px"/>
         <el-select v-model="filters.status" placeholder="状态" clearable style="width:160px"><el-option v-for="v in ['OPEN','INVESTIGATING','PENDING_REVIEW','CLOSED']" :key="v" :label="v" :value="v"/></el-select>
@@ -46,7 +49,8 @@ onMounted(() => { load(); loadInvestigators() })
         <el-descriptions :column="2" border>
           <el-descriptions-item label="案件编号">{{ detail.caseInfo.caseNo }}</el-descriptions-item><el-descriptions-item label="状态">{{ detail.caseInfo.status }}</el-descriptions-item>
           <el-descriptions-item label="标题">{{ detail.caseInfo.title }}</el-descriptions-item><el-descriptions-item label="优先级">{{ detail.caseInfo.priority }}</el-descriptions-item>
-          <el-descriptions-item label="调查员">{{ detail.caseInfo.investigatorUsername || '未分派' }}</el-descriptions-item><el-descriptions-item label="结论">{{ detail.conclusion || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="调查员">{{ detail.caseInfo.investigatorUsername || '未分派' }}</el-descriptions-item><el-descriptions-item label="结论">{{ detail.conclusion || '未知' }}</el-descriptions-item>
+          <el-descriptions-item label="创建时间">{{ detail.caseInfo.createdAt }}</el-descriptions-item><el-descriptions-item label="完成时间">{{ detail.closedAt || '未知' }}</el-descriptions-item>
         </el-descriptions>
         <div v-if="detail.caseInfo.status!=='CLOSED'" class="work-row">
           <el-select v-model="selectedInvestigator" placeholder="选择调查员" style="width:220px"><el-option v-for="u in investigators" :key="u.id" :value="u.id" :label="`${u.displayName} (${u.username})`"/></el-select>
@@ -56,7 +60,7 @@ onMounted(() => { load(); loadInvestigators() })
         <h3>调查笔记</h3><div v-if="detail.caseInfo.status!=='CLOSED'" class="note-editor"><el-input v-model="noteContent" type="textarea" :rows="3" maxlength="5000" show-word-limit placeholder="记录调查过程、资金来源核验和判断依据"/><el-button type="primary" @click="addNote">保存笔记</el-button></div><el-timeline><el-timeline-item v-for="n in detail.notes" :key="n.id" :timestamp="n.createdAt">{{ n.authorUsername }}：{{ n.content }}</el-timeline-item></el-timeline>
         <h3>证据文件</h3><label v-if="detail.caseInfo.status!=='CLOSED'" class="upload-button">上传证据<input type="file" accept=".pdf,.png,.jpg,.jpeg,.txt,.csv" @change="upload"/></label><p class="muted">允许 PDF、PNG、JPEG、TXT、CSV，最大 10MB；保存 SHA-256。移除仅做逻辑标记。</p>
         <el-table :data="detail.evidence" size="small"><el-table-column prop="originalName" label="文件名"/><el-table-column prop="contentType" label="类型"/><el-table-column prop="sizeBytes" label="字节" width="100"/><el-table-column prop="sha256" label="SHA-256" show-overflow-tooltip/><el-table-column label="操作" width="130"><template #default="s"><el-button link type="primary" @click.stop="download(s.row)">下载</el-button><el-button v-if="detail.caseInfo.status!=='CLOSED'" link type="danger" @click.stop="removeEvidence(s.row)">移除</el-button></template></el-table-column></el-table>
-        <h3>状态历史</h3><el-timeline><el-timeline-item v-for="h in detail.history" :key="h.id" :timestamp="h.occurredAt">{{ h.fromStatus || '创建' }} → {{ h.toStatus }}：{{ h.comment }}</el-timeline-item></el-timeline>
+        <h3>处理时间线</h3><el-timeline><el-timeline-item v-for="h in detail.history" :key="h.id" :timestamp="h.occurredAt">{{ h.fromStatus || '创建' }} → {{ h.toStatus }}，操作人：{{ h.operatorUsername || '未知' }}，意见：{{ h.comment || '未知' }}</el-timeline-item></el-timeline>
       </template>
     </el-drawer>
   </div>

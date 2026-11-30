@@ -57,6 +57,7 @@ class JwtAuthenticationFilterTest {
         JwtService jwt = mock(JwtService.class);
         PlatformUserDetailsService users = mock(PlatformUserDetailsService.class);
         when(jwt.subject("synthetic-token")).thenReturn("synthetic_user");
+        when(jwt.validFor("synthetic-token", "unused")).thenReturn(true);
         when(users.loadUserByUsername("synthetic_user")).thenReturn(details);
 
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/customers");

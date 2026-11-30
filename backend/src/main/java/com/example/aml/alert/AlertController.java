@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -26,7 +27,12 @@ public class AlertController {
     public record AssignRequest(@NotNull UUID userId) {}
     public record TransitionRequest(@NotNull AlertService.Status status,
                                     @NotBlank @Size(max = 1000) String comment) {}
-    public record EscalateRequest(@NotBlank @Size(max = 200) String title) {}
+    public record EscalateRequest(@NotBlank @Size(max = 200) String title,
+                                  @NotBlank @Size(max = 1000) String comment) {}
+
+    @GetMapping("/assignees")
+    @PreAuthorize("hasAuthority('ALERT_REVIEW')")
+    public List<AlertQueryService.Assignee> assignees() { return queries.assignees(); }
 
     @GetMapping
     @PreAuthorize("hasAuthority('ALERT_REVIEW')")
@@ -62,6 +68,6 @@ public class AlertController {
     @PostMapping("/{id}/escalate")
     @PreAuthorize("hasAuthority('CASE_INVESTIGATE')")
     public Map<String, UUID> escalate(@PathVariable UUID id, @Valid @RequestBody EscalateRequest request) {
-        return Map.of("caseId", service.escalate(id, request.title()));
+        return Map.of("caseId", service.escalate(id, request.title(), request.comment()));
     }
 }

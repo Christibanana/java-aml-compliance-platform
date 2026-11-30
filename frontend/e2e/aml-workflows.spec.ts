@@ -163,6 +163,9 @@ test('KYC、模拟交易、默认三规则、预警与案件', async ({ page, re
   const escalateDialog = page.getByRole('dialog', { name: '升级案件' });
   await escalateDialog.getByRole('textbox').fill(caseTitle);
   await escalateDialog.getByRole('button', { name: 'OK' }).click();
+  const opinionDialog = page.getByRole('dialog', { name: '升级意见' });
+  await opinionDialog.getByRole('textbox').fill('Synthetic alert requires investigation');
+  await opinionDialog.getByRole('button', { name: 'OK' }).click();
   await page.getByRole('menuitem', { name: '案件管理' }).click();
   await page.getByPlaceholder('案件号 / 标题').fill(caseTitle);
   await page.getByRole('button', { name: '查询' }).click();
@@ -171,4 +174,10 @@ test('KYC、模拟交易、默认三规则、预警与案件', async ({ page, re
   await caseRow.click();
   await expect(page.getByRole('dialog', { name: '案件调查工作台' })).toContainText('AML-R001');
   await capture(page, 'frontend-e2e-case.png');
+  await page.getByRole('dialog', { name: '案件调查工作台' }).getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('menuitem', { name: '个人工作台' }).click();
+  await expect(page.getByRole('heading', { name: '预警与案件工作台' })).toBeVisible();
+  await page.getByText('今日已处理').click();
+  await expect(page.getByRole('row').filter({ hasText: caseTitle })).toBeVisible();
+  await capture(page, 'aml-up-004-workbench.png');
 });

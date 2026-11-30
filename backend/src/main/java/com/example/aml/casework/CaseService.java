@@ -37,8 +37,12 @@ public class CaseService {
                         + "where u.id=? and u.enabled=true and p.code='CASE_INVESTIGATE'",
                 Integer.class, investigatorId);
         if (eligible == null || eligible == 0) throw new IllegalArgumentException("调查员不存在、已禁用或没有案件调查权限");
+        if (investigatorId.equals(current.investigatorId())) throw new IllegalArgumentException("Case is already assigned to this investigator");
         jdbc.update("update aml_case set investigator_id=?,updated_at=?,version=version+1 where id=?",
                 investigatorId, Timestamp.from(Instant.now()), caseId);
+        jdbc.update("insert into aml_case_history(id,case_id,from_status,to_status,operator_id,comment) "
+                        + "values(?,?,?,?,?,?)", UUID.randomUUID(), caseId, current.status().name(),
+                current.status().name(), operatorId, "Assigned investigator " + investigatorId);
         audit.record("ASSIGN", "CASE", caseId, "SUCCESS",
                 Map.of("investigatorId", investigatorId, "operatorId", operatorId));
     }

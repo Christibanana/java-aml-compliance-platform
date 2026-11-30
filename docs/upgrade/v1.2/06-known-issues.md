@@ -3,7 +3,7 @@
 | 编号/级别 | 证据 | 影响与最小处理 | 验收条件 |
 |---|---|---|---|
 | ENV-001 / 已处理，保留环境风险 | 旧脚本固定 55432；Docker 首轮 bind 失败；`netsh` 排除区间 55346–55445 | 隔离脚本/Compose/Playwright 改为端口可配置、默认 56432，重跑 3/3 通过；不同机器仍可能保留默认端口，运行时可用 `-DatabasePort` 选择。 | 本机已验收；跨环境运行继续检查端口空闲与保留区间。 |
-| DATA-001 / 已确认缺陷 | `backend/src/main/java/com/example/aml/dashboard/ReportExportService.java:64-67` 左连接交易关系后 `count(h.id)` | R002/R003 一次命中多笔交易时 RULE_HITS CSV 命中数放大；下一独立修复先补真实 PG 复现，再按命中 ID 去重。 | 多交易命中导出数量等于 `aml_rule_hit` 唯一命中数；原其他报表不变。 |
+| DATA-001 / 代码已修，待最终回归 | `ReportExportService.ruleHits` 已改为 `count(distinct h.id)`；`ReportCenterPostgresIntegrationTest` 曾在一命中关联两交易的数据上通过 | 旧 CSV 命中放大已得到专项 PostgreSQL 证据；AML-UP-006 后续关闭历史去重 SQL 未完成最终 PostgreSQL/浏览器回归。 | Docker 恢复后最终代码完成 PostgreSQL 专项、全量后端与浏览器回归。 |
 | REL-001 / 待验证风险 | `alert/AlertService.java` 状态流转与分派，现有单请求测试 | 并发处理同一预警的历史/最终状态未专项覆盖；先加 PG 并发测试，若复现丢失再最小加锁。 | 无重复案件、合法最终状态与审计一一对应。 |
 | SEC-001 / 设计边界 | `security/JwtAuthenticationFilter.java` 每次查当前账号；无 token 黑名单 | 账号解锁后，尚未过期旧 JWT 可再次使用；本期不宣称全局撤销。 | 若升级会话治理，另立需求与撤销/过期测试。 |
 | EXT-001 / 未验证 | Mock/Yente/Fineract 适配器与历史契约测试 | 真实名单/银行服务、生产部署和旧库原位迁移未验收，不可用于真实合规结论。 | 独立授权环境与脱敏样例完成联调后单独记录。 |
@@ -12,4 +12,8 @@
 
 AML-UP-002 后续限制：KYC 仅按 `KYC_REVIEW` 独立权限审批，未强制提交人和审核人分离；待审接口最多 100 条、无自动到期提醒；KYC 复核不会自动重算独立风险评分。V8 已在空库 PostgreSQL 验证，但含真实旧数据的原位迁移未测试。以上为明确范围/待验证项，不冒称本次新增缺陷。DATA-001 的 RULE_HITS 导出问题未在本任务修复。
 
+AML-UP-006 环境阻塞（2026-11-30）：Docker CLI/Compose 长时间无响应，隔离浏览器测试停在容器启动前；最后一处预警关闭去重 SQL 未能在 PostgreSQL 重跑。保留此前 2/2 的时点证据，不把本任务标为已验收。`aml_report` / `aml_report_generation` 仍为未接入的结构，不等同于独立统计页。
+
 AML-UP-003 边界：V9 前旧命中没有结构化指标和参数，详情标注不完整，不推算或回填；旧数据库原位迁移及并发规则命中专项压力未验证。现行规则名称来自规则表，指标、阈值、参数及窗口来自命中时快照。DATA-001 导出计数问题仍未处理。
+
+AML-UP-005 边界（2026-11-30）：密码重置/本人改密后的旧 JWT 已通过真实 PostgreSQL 测试失效；角色权限按每次请求的数据库现值生效，但没有全局会话黑名单。禁用后再启用且未改密时，尚未到期的旧令牌仍可能恢复使用。AML-UP-004 的未提交改动与本任务共存，需独立验收后再考虑合并；旧库原位部署未测试。浏览器首轮 Vite 进程中断已通过改为 Node 直接启动缓解，仍需在其他 Windows 环境复测。

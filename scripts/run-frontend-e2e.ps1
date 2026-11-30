@@ -1,6 +1,7 @@
 param(
     [string]$JavaHome = $env:JAVA_HOME,
-    [ValidateRange(1024, 65535)][int]$DatabasePort = 56432
+    [ValidateRange(1024, 65535)][int]$DatabasePort = 56432,
+    [string]$TestSpec = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -84,7 +85,8 @@ try {
         $ErrorActionPreference = 'Continue'
         & npm.cmd run build
         if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
-        & npm.cmd run test:e2e
+        if ($TestSpec) { & npm.cmd run test:e2e -- $TestSpec }
+        else { & npm.cmd run test:e2e }
         $exitCode = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'
     } finally { Pop-Location }

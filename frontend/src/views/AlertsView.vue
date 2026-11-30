@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { http } from '../api/http'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -8,17 +9,24 @@ const total = ref(0)
 const loading = ref(false)
 const detailVisible = ref(false)
 const detail = ref<any>()
+const route = useRoute()
+const error = ref('')
+const assignees = ref<any[]>([])
+const selectedAssignee = ref('')
 const filters = reactive({ status: '', riskLevel: '', ruleCode: '', keyword: '', page: 0, size: 20 })
 
 async function load() {
   loading.value = true
+  error.value = ''
   try {
     const result = await http.get('/alerts', { params: { ...filters, page: filters.page } })
     rows.value = result.data.content
     total.value = result.data.total
-  } finally { loading.value = false }
+  } catch (e: any) { rows.value = []; total.value = 0; error.value = e.response?.status === 403 ? '无权查看预警' : '预警列表加载失败' }
+  finally { loading.value = false }
 }
-async function show(id: string) { detail.value = (await http.get(`/alerts/${id}`)).data; detailVisible.value = true }
+async function show(id: string) { detail.value = (await http.get(`/alerts/${id}`)).data; selectedAssignee.value = detail.value.alert.assignedTo || ''; detailVisible.value = true }
+async function assign() { if (!selectedAssignee.value) return ElMessage.warning('请选择审核人员'); await http.post(`/alerts/${detail.value.alert.id}/assign`, { userId: selectedAssignee.value }); ElMessage.success('预警已分派'); await show(detail.value.alert.id); await load() }
 async function move(id: string, status: string) {
   const title = status === 'CLOSED' ? '关闭预警' : '开始审核'
   const { value } = await ElMessageBox.prompt('请输入审核意见', title, { inputValidator: v => !!v || '审核意见不能为空' })
@@ -27,19 +35,21 @@ async function move(id: string, status: string) {
 }
 async function escalate(id: string) {
   const { value } = await ElMessageBox.prompt('请输入案件标题', '升级案件', { inputValidator: v => !!v || '案件标题不能为空' })
-  await http.post(`/alerts/${id}/escalate`, { title: value })
+  const { value: comment } = await ElMessageBox.prompt('请输入升级原因与处理意见', '升级意见', { inputValidator: v => !!v?.trim() || '处理意见不能为空' })
+  await http.post(`/alerts/${id}/escalate`, { title: value, comment })
   ElMessage.success('已升级为案件'); detailVisible.value = false; await load()
 }
 function reset() { Object.assign(filters, { status: '', riskLevel: '', ruleCode: '', keyword: '', page: 0 }); load() }
 function rowClick(row: any) { show(row.id) }
 function pageChange(page: number) { filters.page = page - 1; load() }
-onMounted(load)
+onMounted(async () => { await load(); try { assignees.value = (await http.get('/alerts/assignees')).data } catch { /* global interceptor reports the error */ } if (typeof route.query.id === 'string') await show(route.query.id) })
 </script>
 
 <template>
   <div>
     <div class="page-head"><div><h2>风险预警审核</h2><p class="muted">预警是待调查的风险线索，不代表已确认洗钱事实。</p></div><el-button @click="load">刷新</el-button></div>
     <div class="panel">
+      <el-alert v-if="error" type="error" :title="error" :closable="false"><template #default><el-button size="small" @click="load">重试</el-button></template></el-alert>
       <div class="toolbar">
         <el-input v-model="filters.keyword" placeholder="预警号 / 客户" clearable style="width:220px"/>
         <el-select v-model="filters.status" placeholder="状态" clearable style="width:140px"><el-option v-for="v in ['NEW','ASSIGNED','IN_REVIEW','CLOSED','ESCALATED']" :key="v" :label="v" :value="v"/></el-select>
@@ -73,7 +83,8 @@ onMounted(load)
           <el-descriptions-item label="当时规则参数" :span="2">{{ JSON.stringify(detail.evidence.parameters) }}</el-descriptions-item>
         </el-descriptions>
         <h3>关联交易</h3><el-table :data="detail.transactions" size="small"><el-table-column prop="id" label="交易 ID" min-width="210"/><el-table-column prop="transactionNo" label="交易号" min-width="130"/><el-table-column prop="amount" label="金额" width="120"/><el-table-column prop="currency" label="币种" width="70"/><el-table-column prop="transactionTime" label="时间" min-width="165"/></el-table>
-        <h3>审核轨迹</h3><el-timeline><el-timeline-item v-for="h in detail.history" :key="h.id" :timestamp="h.createdAt">{{ h.fromStatus || '创建' }} → {{ h.toStatus }}：{{ h.comment }}</el-timeline-item></el-timeline>
+        <h3>处理时间线</h3><el-timeline><el-timeline-item v-for="h in detail.history" :key="h.id" :timestamp="h.createdAt">{{ h.fromStatus || '创建' }} → {{ h.toStatus }}，操作人：{{ h.operatorUsername || '未知' }}，意见：{{ h.comment || '未知' }}</el-timeline-item></el-timeline>
+        <div v-if="['NEW','ASSIGNED'].includes(detail.alert.status)" class="actions"><el-select v-model="selectedAssignee" placeholder="选择审核人员" style="width:220px"><el-option v-for="u in assignees" :key="u.id" :label="`${u.displayName} (${u.username})`" :value="u.id"/></el-select><el-button type="primary" @click="assign">分派预警</el-button></div>
         <div class="actions"><el-button v-if="['NEW','ASSIGNED'].includes(detail.alert.status)" type="primary" @click="move(detail.alert.id,'IN_REVIEW')">开始审核</el-button><el-button v-if="detail.alert.status==='IN_REVIEW'" type="warning" @click="escalate(detail.alert.id)">升级案件</el-button><el-button v-if="!['CLOSED','ESCALATED'].includes(detail.alert.status)" @click="move(detail.alert.id,'CLOSED')">关闭预警</el-button></div>
       </template>
     </el-drawer>

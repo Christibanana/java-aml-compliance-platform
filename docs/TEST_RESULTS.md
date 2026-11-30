@@ -202,3 +202,13 @@ Phase 2 基础工程和 Phase 3A 客户→账户→模拟交易模块均已通�
 Docker 未运行时首次完整后端测试产生 11 个 Testcontainers 环境错误，不计为通过。启动 Docker 后，PostgreSQL 专项 5/5、完整后端 52/52、前端构建及隔离浏览器 3/3 通过；V9 空库迁移执行。详见 `docs/upgrade/v1.2/AML-UP-003-result.md`。
 
 中断后同日重新执行完整后端测试仍为 52/52 通过。前端首次重跑因日志路径写错在 npm 启动前中止，更正后生产构建通过；该失败不作为构建通过记录。
+
+## AML-UP-005（2026-11-30）
+
+`backend/` 下使用项目内 JDK 21、Docker/Testcontainers PostgreSQL 16.10 和现有 Maven 仓库执行 `mvn -q test`，最终 57/57 通过，0 失败/错误/跳过；其中 `UserAdministrationPostgresIntegrationTest` 3/3，`AuthDtoRedactionTest` 与 `UserDtoRedactionTest` 各 1/1。前端 `npm run build` 通过；隔离 Edge/Playwright 最终 4/4 通过。首次浏览器运行及多次修正前的失败均记录于 `docs/upgrade/v1.2/AML-UP-005-result.md`，不能只读最终通过数。该测试工作树同时含中断的 AML-UP-004 未提交变更；Flyway 空库 V10 为该未提交工作台迁移，不属于 AML-UP-005。
+
+## AML-UP-006（2026-11-30，未最终验收）
+
+- `mvn -q -Dtest=ReportCenterPostgresIntegrationTest test`：独立 PostgreSQL 16.10/Flyway V1–V10 的 2 项测试曾在本次开发前段通过；先前测试夹具 JDBC `Instant` 类型、SQL `day` 别名和旧 CSV 行数预期均失败后修复。后续新增关闭预警去重与分页长偏移量后，Docker CLI 无响应，尚未在最终代码重跑。
+- `mvn -q '-Dtest=*,!AuthPostgresIntegrationTest,!KycAndRulePostgresIntegrationTest,!ReportCenterPostgresIntegrationTest,!UserAdministrationPostgresIntegrationTest' test`：当前非 PostgreSQL 回归 45/45，0 失败/错误/跳过。`npm run build`：通过（含类型检查）。
+- `scripts/run-frontend-e2e.ps1 -JavaHome <项目内 JDK 21> -TestSpec report-center.spec.ts`：停在 Docker Compose 阶段，未启动后端或浏览器；手动中断。`docker version` 也无响应。完整 `mvn test` 和全套浏览器回归未运行，不能引用 AML-UP-005 的 57/57、4/4 作为本次结果。详情见 `docs/upgrade/v1.2/AML-UP-006-result.md`。

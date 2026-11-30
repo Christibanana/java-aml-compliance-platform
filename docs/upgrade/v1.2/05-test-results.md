@@ -24,3 +24,15 @@ JDK 21 与 Testcontainers PostgreSQL 下，`mvn.cmd -B -Dmaven.repo.local=<现�
 首次 `mvn.cmd ... -f backend/pom.xml test` 因 Docker daemon 未运行，Testcontainers 初始化后出现 **11 个环境错误**，未得到 PostgreSQL 验收。启动 Docker Desktop 后，专项 PostgreSQL 5/5、完整后端 **52/52** 通过，Flyway 空库迁移至 V9；`npm.cmd run build` 和隔离 Edge/Playwright **3/3** 通过。截图和准确命令见 `AML-UP-003-result.md`；旧库原位升级未验证。
 
 中断后于同日再次执行完整后端测试 **52/52 通过**。前端首次重跑的日志路径错误导致 npm 未启动，改用当前 `frontend/` 目录内日志路径后构建通过；这次命令错误不计入通过结果。
+
+## AML-UP-005 增量（2026-11-30）
+
+项目内 JDK 21、Docker Desktop 29.8.2、Testcontainers PostgreSQL 16.10 下 `backend/` 执行 `mvn -q test`，最终 **57/57 通过**（0 失败/错误/跳过）；新管理专项 PostgreSQL 3/3、认证及管理 DTO 脱敏各 1/1。Flyway 在一次性数据库空库执行至工作树的 V10，V10 属于未提交 AML-UP-004，不是本任务新迁移。`frontend/` 的 `npm run build` 通过。隔离 Edge/Playwright 最终 **4/4 通过**，含新增管理员 UI；首次全量 2/4、专项首轮 0/1、第二次全量 1/4、第三次全量 3/4 的连接重置与遮挡问题见 `AML-UP-005-result.md`，均不冒充成功运行。测试工作树包含未提交的 AML-UP-004，不能作为独立干净分支验收。
+
+## AML-UP-006 增量（2026-11-30，尚待验收）
+
+先前隔离 PostgreSQL 专项 `ReportCenterPostgresIntegrationTest` **2/2 通过**，Flyway 空库至工作树 V10；随后又增加关闭历史去重与分页偏移修正，最终代码未能再跑 PostgreSQL。最新代码的非 PG 回归 **45/45**、`npm run build` 通过。隔离 Edge 脚本在 Docker Compose 阶段无响应，浏览器用例**未执行**；完整后端测试亦未执行。具体失败链和待验收事项见 `AML-UP-006-result.md`；此前 AML-UP-005 的 57/57、4/4 不代替本轮。
+
+## AML-UP-008 独立验收（2026-11-30，未实现）
+
+本轮 `backend/` 执行 `mvn -q clean verify`：Surefire **61 项，0 断言失败、16 环境错误、0 跳过**；四个 Testcontainers PostgreSQL 类因 Docker 环境不可用而失败，不能证明 Flyway 或数据库行为通过。排除这四类执行 `mvn -q '-Dtest=*,!AuthPostgresIntegrationTest,!KycAndRulePostgresIntegrationTest,!ReportCenterPostgresIntegrationTest,!UserAdministrationPostgresIntegrationTest' verify`，非 PG **45/45 通过**。`frontend/` 的 `npm run build` 通过，Playwright `npm run test:e2e -- --list` 仅发现 5 项，实际执行 **0/5**。当前没有自动调度代码或专项用例；详细边界见 `AML-UP-008-result.md`。以上不覆盖或抹去此前各日期的历史通过记录。
