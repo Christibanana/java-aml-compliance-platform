@@ -5,7 +5,7 @@
 | 功能/描述 | 后端源码 | 前端源码 | 数据库表 | API | 测试代码 | 状态 | 运行验证 | 问题 |
 |---|---|---|---|---|---|---|---|---|
 | JWT 登录与 RBAC：BCrypt、JWT、方法权限及旧令牌状态校验 | `auth/`、`security/JwtAuthenticationFilter`、`user/` | `LoginView.vue`、`stores/auth.ts`、`AppLayout.vue` | `sys_user/role/permission` 及连接表 | `POST /auth/login`、受保护的 `GET /customers` | `JwtServiceTest`、`JwtAuthenticationFilterTest`、`CoreWorkflowIntegrationTest`、`AuthPostgresIntegrationTest` | 已实现且验证通过 | 2026-11-05 PostgreSQL 认证 6/6，覆盖旧令牌锁定/禁用后的 401；完整后端 49/49，隔离浏览器首轮 1/3、重跑 3/3 | 此行保留该日历史口径；2026-11-30 的管理增量见下行 |
-| 用户/角色管理、个人改密与账号安全 | `user/UserAdministrationController`、`UserAdministrationService`、`security/JwtService` | `UsersView.vue`、`ProfileView.vue` | `sys_user`、`sys_role`、`sys_user_role`、`sys_role_permission`、`sys_audit_log` | `/users/**`、`GET /roles` | `UserAdministrationPostgresIntegrationTest`、`AuthDtoRedactionTest`、`UserDtoRedactionTest`、浏览器 `user-administration.spec.ts` | 已实现且验证通过（工作区） | 2026-11-30：PostgreSQL 3/3、完整后端 57/57、隔离浏览器最终 4/4；首次浏览器失败见任务报告 | 动态权限编辑器与全局 JWT 黑名单未实现；AML-UP-004 未提交改动与本轮工作树共存 |
+| 用户/角色管理、个人改密与账号安全 | `user/UserAdministrationController`、`UserAdministrationService`、`security/JwtService` | `UsersView.vue`、`ProfileView.vue` | `sys_user`、`sys_role`、`sys_user_role`、`sys_role_permission`、`sys_audit_log` | `/users/**`、`GET /roles` | `UserAdministrationPostgresIntegrationTest`、`AuthDtoRedactionTest`、`UserDtoRedactionTest`、浏览器 `user-administration.spec.ts` | 已实现且历史验证通过，本轮 PG 环境阻塞 | 2026-11-30：PostgreSQL 3/3、完整后端 57/57、隔离浏览器最终 4/4；2026-12-08 PG 未运行 | 动态权限编辑器与全局 JWT 黑名单未实现；相关改动现已纳入 WIP 快照，仍非独立任务提交 |
 | 客户管理：查询、新增、编辑、停用 | `customer/*` | `CustomersView.vue` | `aml_customer` | `/customers/**` | `CustomerServiceTest`、核心集成/E2E | 已实现且验证通过 | 单测、MockMvc、真实 HTTP | 无物理删除是设计；页面固定取最多 100 条，未做完整分页 UI |
 | KYC 草稿、提交、审核、退回、主动复核与关键资料变更重审 | `customer/KycController`、`KycQueueController`、`KycService`、`CustomerService` | `CustomersView.vue` KYC 弹窗及待审入口 | `aml_customer_kyc`、`aml_customer_kyc_history`（V7、V8） | `GET/PUT /customers/{id}/kyc`、`history`、`submit`、`review`、`reassessment`、`GET /kyc/pending` | `KycAndRulePostgresIntegrationTest`、浏览器第 2/3 条 | 已实现且验证通过 | 2026-11-29：PostgreSQL 草稿版本、权限、非法/并发审核、历史、资料变更重审；Edge/Playwright 三条流程通过 | 无自动提醒或强制双人分离；不自动重算客户风险等级；只保存合成/脱敏摘要 |
 | 账户及客户关系：开户、筛选、冻结/关闭 | `account/*` | `AccountsView.vue` | `aml_account`、`aml_account_customer` | `/accounts/**` | `AccountServiceTest`、核心集成/E2E | 已实现且验证通过 | 单测、MockMvc、真实 HTTP | 页面固定取最多 100 条 |
@@ -36,3 +36,5 @@
 ## 总体判定
 
 2026-10-30 核心教学闭环由真实 PostgreSQL 与浏览器复验：虚构客户 KYC 审核→账户→交易→默认 R001–R003 联合执行→R001 预警→升级案件。案件关闭由既有 HTTP 集成测试覆盖；浏览器只验证案件打开，不冒称其关闭。2026-11-30 已增量验收用户/角色管理。真实名单/核心银行实连、高级规则及正式监管报表仍未完成。
+
+2026-12-08 当前提交 `e8a5530` 复核：上述“已验证”列保留历史日期，不代表本轮通过。本轮全量后端 61 项中 16 项 Testcontainers 因 Docker 不可用报环境错误；非 PG 45/45、前端类型检查及构建通过；浏览器 5 项仅列出，实际执行 0 项。当前工作台、用户管理和报表代码在 WIP 快照提交中；V10 空库迁移、报表最终 SQL 和真实页面操作本轮均未验证。新旧截图时间见 `screenshot-evidence-index.md`。

@@ -134,3 +134,6 @@ Flyway V7 修复默认 R001–R003 联合执行并增加 KYC 审核/历史结构
 
 - 在既有仪表盘与 CSV 基础上新增独立五类即时统计页面/API；复用数据库表，按北京时间边界、币种和真实关闭历史区分口径，导出与明细条件一致并限制 5000 行。旧规则命中 CSV 多交易重复计数已修正。
 - PostgreSQL 专项在最后的去重 SQL 修正之前曾 2/2 通过；当前非 PG 回归 45/45、前端构建通过。Docker CLI 后续无响应，最新 PostgreSQL 与新增浏览器用例未执行，故未标记整体验收或独立提交。见 `docs/upgrade/v1.2/AML-UP-006-result.md`。
+## 2026-12-08 文档与运行证据复核
+
+当前基线为 `feature/aml-v1.2` 的 `e8a5530` WIP 快照；本轮只修改文档、LaTeX 与生成 PDF，不改业务源码。补工作台、用户治理、V10 迁移及本轮测试边界，建立文档缺口和截图索引。Docker 不可用，真实 PostgreSQL、Flyway V10、浏览器 5 项和新截图均待验证；非 PG 45/45 与前端构建通过。详见 `docs/upgrade/documentation-refresh-report.md`。

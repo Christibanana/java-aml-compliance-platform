@@ -2,9 +2,11 @@
 
 ## 1. 基线与约定
 
-数据库为 PostgreSQL 16，结构由 Flyway V1–V7 唯一管理，应用使用 `spring.jpa.hibernate.ddl-auto=validate`。主键统一为 UUID；时间使用 `timestamptz` 并按 UTC 存储；金额使用 `numeric(19,4)`；业务编号设唯一约束；业务数据不提供物理删除接口。
+数据库为 PostgreSQL 16，当前源码包含 Flyway V1–V10，应用使用 `spring.jpa.hibernate.ddl-auto=validate`。主键主要为 UUID；时间使用 `timestamptz` 并按 UTC 存储；金额使用 `numeric(19,4)`；业务编号设唯一约束；业务数据不提供物理删除接口。V8 为 KYC 草稿/审核版本，V9 为规则命中证据快照，V10 仅增加工作台所需的预警、案件和操作历史索引；没有自动调度进度表。
 
 2026-10-14 在独立空库实测 V1–V6：6 条迁移全部 `success=true`，public 下 35 张基础表（34 张应用表加 `flyway_schema_history`）、49 个外键、81 个索引。2026-10-30 的 Testcontainers PostgreSQL 已执行 V1–V7、完成 Hibernate 校验并通过完整后端测试；未重新统计总索引数。
+
+2026-11-30 历史隔离测试曾在空库执行至 V10；2026-12-08 当前提交的 PostgreSQL 测试因 Docker daemon 不可用未执行，不能将历史空库验证当作本轮验证。已有数据原位迁移仍待在备份副本上演练。
 
 ## 2. 核心关系
 

@@ -44,7 +44,8 @@ Content-Type: application/json
 | PUT | `/rules/{code}/status` | RULE_EXECUTE | 启停已实现规则；PLANNED 规则不可启用 |
 | GET | `/rules/compatibility`, `/rules/executions`, `/rules/hits` | CUSTOMER_READ/RULE_EXECUTE | 运行版本、执行与命中查询 |
 | GET/POST | `/alerts/**` | ALERT_REVIEW/CASE_INVESTIGATE | 分页筛选、详情、分派、状态审核与升级案件 |
-
+| GET | `/workbench` | ALERT_REVIEW 或 CASE_INVESTIGATE | 从当前认证用户和数据库历史聚合五类任务计数；无前端传入的 userId |
+| GET | `/workbench/tasks?queue&status&riskLevel&owner&sort&page&size` | 按队列再次校验 ALERT_REVIEW 或 CASE_INVESTIGATE | 队列为 MY_ALERTS、UNASSIGNED_ALERTS、MY_CASES、PENDING_REVIEW_CASES、HANDLED_TODAY；最多 100 条/页，今日按北京时间 |
 | GET | `/cases`、`/cases/{id}`、`/cases/investigators` | CASE_INVESTIGATE | 分页筛选、聚合详情、可用调查员 |
 | POST | `/cases/{id}/assign`、`/cases/{id}/notes`、`/cases/{id}/transition` | CASE_INVESTIGATE | 分派、调查笔记、受控状态流转和关闭结论 |
 | POST | `/cases/{id}/evidence` | CASE_INVESTIGATE | multipart 证据上传；白名单类型、10MB 上限、SHA-256 |

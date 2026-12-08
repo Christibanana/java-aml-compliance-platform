@@ -1,6 +1,6 @@
 # 文档与实现证据映射
 
-本表以 2026-10-30 源码和可追溯测试为准；2026-10-15、10-23 报告是带日期的历史结果。API 路径均以 `/api` 为前缀，迁移文件位于 `backend/src/main/resources/db/migration/`。
+历史行保留各自日期的结论；新增工作台、用户治理和报表行以 2026-12-08 的提交 `e8a5530` 源码为准，但本轮 PostgreSQL 与浏览器因 Docker 不可用未复验。API 路径均以 `/api` 为前缀，迁移文件位于 `backend/src/main/resources/db/migration/`。
 
 | 文档章节 | Java 源码 | API | 数据库表 | 测试与结论 |
 |---|---|---|---|---|
@@ -11,6 +11,9 @@
 | 账户手册·账户关联 | `account/AccountController.java`、`account/AccountService.java` | `/accounts` | `aml_account`、`aml_account_customer` | `AccountServiceTest`、核心 E2E 已验证 |
 | 交易手册·导入 | `transaction/TransactionController.java`、`transaction/TransactionImportService.java`、`transaction/AmlSimImportService.java` | `/transactions`、`/transactions/import`、`/transactions/import/amlsim` | `aml_transaction`、`aml_transaction_import_batch` | 两个导入单测、核心 E2E；模拟 CSV 导入已验证 |
 | 规则手册·版本和执行 | `rule/RuleController.java`、`rule/RuleConfigService.java`、`rule/RuleExecutionService.java`、`rule/DroolsRuleEvaluator.java`、`rules/transaction-monitoring.drl` | `/rules`、`/rules/{code}/versions`、`/rules/{code}/status`、`/rules/execute`、`/rules/hits` | `aml_rule`、`aml_rule_version`、`aml_rule_execution`、`aml_rule_hit`、`aml_rule_hit_transaction`；V7 扩大 scope | `DroolsRuleEvaluatorTest`、`KycAndRulePostgresIntegrationTest`、浏览器第 3 条；默认 R001–R003 联合执行已通过，R004–R008 仍为规划项 |
+| 个人工作台·队列与统计 | `workbench/WorkbenchController.java`、`workbench/WorkbenchService.java` | `GET /workbench`、`GET /workbench/tasks` | `aml_alert`、`aml_case` 及对应历史；V10 查询索引 | 当前没有独立工作台 PostgreSQL 测试类；本轮 PostgreSQL/浏览器未执行，历史截图见截图索引 |
+| 用户与角色·账号治理 | `user/UserAdministrationController.java`、`user/UserAdministrationService.java`、`security/JwtService.java` | `/users/**`、`GET /roles` | `sys_user`、`sys_role`、`sys_user_role`、`sys_audit_log` | `UserAdministrationPostgresIntegrationTest` 历史验证；本轮 PostgreSQL 环境错误 |
+| 独立报表中心·五类统计 | `dashboard/ReportCenterController.java`、`dashboard/ReportCenterService.java` | `GET /reports/center/{type}`、`GET /reports/center/{type}/csv` | 业务表即时聚合；`aml_report*` 未接入 | `ReportCenterPostgresIntegrationTest` 历史 2 项曾通过，最终 SQL 本轮未完成 PostgreSQL 验证 |
 | AML-UP-008·定时自动检测 | 无调度源码；现有 `rule/RuleExecutionService.java` 只供手动执行 | 无自动调度 API；`POST /rules/execute` 是既有手动入口 | `aml_rule_execution` 记录单次规则执行，无调度进度/租约表 | 无调度专项测试；2026-11-30 本轮完整后端 61 项有 16 项 PostgreSQL 环境错误，浏览器 0/5 实际执行；功能未实现、未验收 |
 | 预警手册·审核 | `alert/AlertController.java`、`alert/AlertService.java` | `/alerts`、`/alerts/{id}/transition`、`/alerts/{id}/escalate` | `aml_alert`、`aml_alert_transaction`、`aml_alert_history` | `AlertServiceTest`、核心 E2E 已验证 |
 | 案件手册·调查 | `casework/CaseController.java`、`casework/CaseService.java`、`casework/CaseEvidenceService.java` | `/cases`、`/cases/{id}/evidence` | `aml_case`、`aml_case_alert`、`aml_case_note`、`aml_case_evidence`、`aml_case_history` | `CaseServiceTest`、`CaseEvidenceServiceTest`、核心 E2E 已验证 |

@@ -1,14 +1,14 @@
 \documentclass[UTF8,openany,zihao=-4]{ctexrep}
 \input{../common-settings.tex}
 \setdocname{项目说明书}
-\renewcommand{\doccoverdate}{2026 年 11 月 30 日}
-\renewcommand{\docfootdate}{2026 年 11 月}
+\renewcommand{\doccoverdate}{2026 年 12 月 8 日}
+\renewcommand{\docfootdate}{2026 年 12 月}
 \begin{document}
 \doccover{Java AML 反洗钱合规管理平台}{项目说明书}
 \pagenumbering{Roman}
 \chapter*{文档说明}
 \addcontentsline{toc}{chapter}{文档说明}
-本文档基于项目源码、Flyway 迁移、接口定义和实际测试结果编制；主体业务历史验收截至 2026 年 10 月 30 日，认证安全增量截至 2026 年 11 月 5 日，KYC 增量截至 2026 年 11 月 29 日，统计报表增量更新至 2026 年 11 月 30 日。历史验收与本轮待验收结果分别列示。页面和业务记录来自测试环境，不包含真实客户、账户或金融交易数据。规则阈值、筛查结果和风险评分用于软件功能验证，不构成监管判断或业务决策。
+本文档以 2026 年 12 月 8 日的 \code{feature/aml-v1.2} 提交 \code{e8a5530} 为源码基线。10 月及 11 月的业务验收保留原日期；本轮 Docker 不可用，真实 PostgreSQL 和浏览器流程没有复验。页面截图均为较早的合成数据测试记录，不是本轮新拍摄。规则阈值、筛查结果和风险评分用于教学验证，不构成监管判断或违法认定。
 
 \begin{longtable}{p{0.18\textwidth}p{0.68\textwidth}}
 \toprule 项目 & 内容 \\ \midrule
@@ -89,10 +89,10 @@ FR-08 & 统计审计 & 实时数据库统计、CSV 导出、审计筛选与权�
 \bottomrule
 \end{longtable}
 
-\noticebox{浏览器／Vue SPA $\rightarrow$ Nginx $\rightarrow$ Spring Boot 模块化单体 $\rightarrow$ PostgreSQL；Yente 与 Fineract 通过适配器作为可选外部边界。}
+\noticebox{Vue 页面 $\rightarrow$ Spring Boot 认证与业务 API $\rightarrow$ PostgreSQL；业务数据 $\rightarrow$ 手动规则执行 $\rightarrow$ 预警 $\rightarrow$ 工作台与案件 $\rightarrow$ 报表、审计。Yente 与 Fineract 通过适配器作为可选外部边界。}
 
 \section{模块划分}
-后端源码位于 \code{backend/src/main/java/com/example/aml}。\code{auth/security/user} 负责认证授权；\code{customer/account/transaction} 负责基础数据；\code{rule/alert/casework} 构成监控处置主链路；\code{screening/risk} 负责名单筛查和风险评分；\code{dashboard/audit} 提供统计、报表和审计；\code{integration} 隔离外部系统协议。
+后端在 \code{com.example.aml} 包下按职责划分：认证、权限与账号治理；客户、账户与交易数据；规则、预警、案件及个人工作台；候选筛查与教学评分；统计报表和审计。外部系统经适配器隔离。前端按 Vue 页面组织，由路由和带权限的导航连接后端 API。
 
 \section{关键设计原则}
 \begin{itemize}
@@ -128,6 +128,15 @@ FR-08 & 统计审计 & 实时数据库统计、CSV 导出、审计筛选与权�
 预警升级案件在同一事务中建立案件与预警关系。案件支持调查员分派、笔记、证据文件元数据及 SHA-256、状态历史和关闭结论。状态依次为 OPEN、INVESTIGATING、PENDING\_REVIEW 和 CLOSED，复核阶段可退回调查；关闭后禁止继续分派、添加笔记和修改证据。
 \shot{0.94}{08-cases.png}{案件调查工作台}
 
+\section{个人工作台与账号管理}
+个人工作台不是另一套案件库：\code{/api/workbench} 从预警、案件及处理历史表聚合五类任务计数，包括本人待办、未分派、待复核及今日已处理。\par
+\noindent \code{/api/workbench/tasks} 按状态、风险、负责人和创建时间分页查询。后端从当前认证身份取用户 ID，并逐队列校验权限；今日口径采用北京时间自然日。下图为 2026 年 11 月 30 日的历史运行截图，本轮未重新运行浏览器。
+\begin{figure}[H]\centering
+\fcolorbox{AmlLight}{white}{\includegraphics[width=0.84\textwidth,height=0.62\textheight,keepaspectratio]{../../docs/optimization/screenshots/aml-up-004-workbench.png}}
+\caption{个人工作台历史运行画面（合成数据，非本轮截图）}
+\end{figure}
+管理员经 \code{/api/users} 维护虚构账号、启停、现有角色、密码重置、锁定解除与安全审计；普通用户经 \code{/api/users/me} 查看本人资料并验证旧密码改密。管理接口同时要求系统管理员角色和 \code{USER_MANAGE} 权限；最后一个有效管理员的禁用或降权在事务中受保护。密码变更使旧 JWT 失效，角色权限在后续请求按数据库现值生效；系统没有动态权限编辑器或全局令牌黑名单。
+
 \section{名单筛查与风险评分}
 \code{ScreeningProvider} 定义统一筛查端口。Mock Provider 返回明确的 SIMULATED 数据；Yente 适配器实现请求映射、ApiKey、阈值、超时及失败处理。人工复核记录候选结论和复核人。客户与交易评分分别维护当前快照和只追加历史，并保存模型版本、因素解释和数据来源。
 \shot{0.94}{09-screening.png}{名单筛查与人工复核}
@@ -140,7 +149,7 @@ FR-08 & 统计审计 & 实时数据库统计、CSV 导出、审计筛选与权�
 
 \chapter{数据设计}
 \section{迁移策略}
-数据库使用 PostgreSQL 16.10，结构由 Flyway V1--V9 管理，Hibernate 设置为 \code{ddl-auto=validate}。2026-10-15 的 V1--V6 历史空库迁移得到 34 张应用表；V7 新增 KYC 历史表并扩大规则执行范围；V8 扩展 KYC 草稿与历史版本；V9 为新规则命中固化指标、阈值、参数与时间窗口，旧记录不补造证据。2026-11-29 的 Testcontainers 对空库 V1--V9 迁移和实体校验通过；已有数据原位升级尚未单独验证。金额字段使用 \code{numeric(19,4)}，时间字段使用 \code{timestamptz}，主要实体使用 UUID 主键。
+数据库使用 PostgreSQL 16.10，结构由 Flyway V1--V10 管理，Hibernate 设置为 \code{ddl-auto=validate}。V7 新增 KYC 历史表并扩大规则执行范围；V8 扩展 KYC 草稿与历史版本；V9 固化新命中的指标、阈值、参数与窗口，旧记录不补造证据；V10 只增加预警、案件及历史表的工作台查询索引，不新增业务表。此前空库 PostgreSQL 测试曾执行至 V10，本轮因 Docker 不可用未重跑；已有数据原位升级仍未验证。金额字段使用 \code{numeric(19,4)}，时间字段使用 \code{timestamptz}，主要实体使用 UUID 主键。
 
 \Needspace{0.62\textheight}
 \section{数据域与主要表}
@@ -229,6 +238,9 @@ Flyway V7 的真实 PostgreSQL 测试覆盖默认三规则联合执行、重复�
 \section{2026 年 11 月 30 日统计报表增量}
 独立报表中心新增五类实时统计和筛选后 CSV，不使用占位的报表任务表。PostgreSQL 专项先前 2/2 通过，覆盖上海自然日边界、分币种金额、预警新增与关闭、案件平均时长、规则命中与预警区分、CSV 安全及 403；随后又修改预警关闭去重 SQL，Docker 无响应，最终代码尚未重跑 PostgreSQL。当前非 PostgreSQL 后端回归 45/45、前端类型检查与构建通过。隔离浏览器脚本停在 Docker Compose 阶段，新增用例未执行、无该页运行截图；不能将本轮标为完整验收。详见 \code{docs/upgrade/v1.2/AML-UP-006-result.md}。
 
+\section{2026 年 12 月 8 日当前提交复核}
+在提交 \code{e8a5530} 上执行 \code{mvn -q clean verify}：Surefire 共 61 项，0 断言失败、16 项 Testcontainers 环境错误、0 跳过，原因是 Docker Linux engine 不可用。排除四个 PostgreSQL 测试类后 \code{verify} 为 45/45 通过；\code{npm.cmd run build} 的 TypeScript 检查与 Vite 构建通过。Playwright 列出 5 项，但隔离数据库未启动，本轮实际执行 0 项。Flyway V10、报表最终 SQL、账号安全事务及完整浏览器流程均不能据此称本轮验证通过。历史通过数仅代表相应日期；详情见 \code{docs/upgrade/documentation-refresh-report.md}。
+
 \chapter{完成情况与演进计划}
 \begin{longtable}{p{0.28\textwidth}p{0.20\textwidth}p{0.38\textwidth}}
 \toprule 模块 & 状态 & 说明 \\ \midrule
@@ -238,15 +250,17 @@ R001--R003 与预警 & \statusok & V7 后默认联合执行、幂等和 R001 预
 Mock 筛查与风险评分 & \statusok & 人工复核、快照和历史已验证 \\
 真实 Yente/Fineract & \statuspart & 适配器契约通过，目标服务未实连 \\
 KYC & \statusok & V8 草稿、待审、主动复核、关键资料变更重审及历史已验证；无自动提醒 \\
-用户管理 & \statusok & 管理员维护账号与现有角色、个人改密；2026-11-30 历史增量验收通过，尚未独立提交 \\
+用户管理 & \statusok & 管理员维护账号与现有角色、个人改密；2026-11-30 历史增量验收通过，已纳入 WIP 快照，本轮 PG 未复验 \\
+个人工作台 & \statuspart & 个人队列、统计与历史页面已实现；当前版本 PG 与浏览器待复验 \\
 独立统计报表 & \statuspart & 五类即时统计已实现；最终 PostgreSQL 与浏览器复验待完成 \\
 正式监管报送 & \statusno & 仅有未接入的报表任务表，不提交监管机构 \\
 R004--R008 与图分析 & \statusno & 仅规划或未实现 \\
+定时自动检测 & \statusno & 当前仅支持授权用户手动执行规则 \\
 \bottomrule
 \end{longtable}
 
 2026-10-30 修复规则执行字段容量并完成认证 PostgreSQL 验收；2026-11-05 补上旧 JWT 对锁定/禁用状态的实时校验；2026-11-29 增加 KYC 草稿与后续复核，完整后端 51/51、隔离浏览器 3/3 通过。2026-11-30 又增量实现用户管理与独立统计报表；用户管理历史测试结果不代替统计报表最终复验。后续需恢复 Docker 后完成本次报表回归、完善 KYC 到期提醒与部署安全。R004--R008、正式监管报送及真实 Yente/Fineract 联调仍不在当前完成范围。
 
 \chapter{结论}
-当前系统已经形成结构清晰、可运行、可测试的 AML 核心业务平台。其主要价值在于将基础主数据、交易监控、预警处置、案件调查、筛查评分、统计报表和审计记录连接为可追溯闭环，并以 Flyway、自动化测试、容器化部署和清晰的外部适配边界保证工程可维护性。系统仍存在明确的功能和安全边界，部署到真实业务环境前必须完成安全加固、真实外部系统联调和监管要求评估。
+历史隔离环境曾运行并验证 AML 核心业务闭环；当前源码仍保持模块化结构。其主要价值在于将基础主数据、手动交易监测、预警处置、案件调查、候选筛查、教学评分、统计报表和审计记录连接为可追溯链路。本轮 Docker 环境阻塞了真实数据库与页面复验，不能据此宣称当前提交全量通过。真实业务部署前还需要安全加固、外部系统联调和适用监管要求评估。
 \end{document}
